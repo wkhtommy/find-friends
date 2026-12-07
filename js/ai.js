@@ -43,6 +43,23 @@ const AI = (() => {
     }
     return false;
   }
+  // 副牌大牌型（三條、拖拉機、混合拖拉機）未必最大，但要有人「同一個人」揸住更大嘅同款先打得贏，機會唔大。
+  // 估計被人打贏嘅機率（大約：其他四家平均分晒未見嘅牌）
+  function beatProb(G, p, comp, s) {
+    if (comp.mix) return mixBeatable(G, p, comp, s, comp.top) ? 0.12 : 0;
+    const ctx = G.ctx, at = new Map();
+    for (const k of ALL_IDS) if (effSuit(k, ctx) === s) at.set(cardIdx(k, ctx), unseen(G, p, cardKey(k)));
+    // 某一個人有齊一格（對子／三條）嘅機會
+    const pr = n => comp.u === 3 ? (n >= 3 ? 1 / 64 : 0) : (n >= 3 ? 0.156 : n === 2 ? 0.0625 : 0);
+    let safe = 1;
+    for (const top of at.keys()) {
+      if (top <= comp.top) continue;
+      let q = 4;
+      for (let k = 0; k < comp.len; k++) q *= pr(at.get(top - k) || 0);
+      safe *= 1 - Math.min(1, q);
+    }
+    return 1 - safe;
+  }
   function isTopComp(G, p, comp, suit) {
     return comp.mix ? !mixBeatable(G, p, comp, suit, comp.top) : isTop(G, p, comp.u, comp.top, suit);
   }
@@ -359,8 +376,17 @@ const AI = (() => {
     for (const s in bySuit) {
       for (const comp of decompose(bySuit[s], ctx)) {
         if (comp.cards.some(avoidF)) continue;
-        if (!isTopComp(G, p, comp, s)) continue;
-        let sc = compSize(comp) * 10 + sumPts(comp.cards) * 0.3;
+        const big = s !== 'T' && comp.u >= 2 && (comp.len >= 2 || comp.u === 3);   // 副牌三條／拖拉機／混合拖拉機
+        let lose = 0;
+        if (!isTopComp(G, p, comp, s)) {
+          if (!big) continue;
+          lose = beatProb(G, p, comp, s);
+          // 冇分嘅牌型就算有機會被人打贏都值得出（迫對手拆對）；有分就要穩陣啲
+          if (lose > (sumPts(comp.cards) ? 0.3 : 0.65)) continue;
+        }
+        let sc = compSize(comp) * 10 * (1 - lose) + sumPts(comp.cards) * (0.3 - lose * 3);
+        // 副牌大牌型優先打：對手好難跟到同款，迫佢哋拆對
+        if (big) sc += 6 + Math.random() * 6;
         if (s === 'T') {
           // 最大嘅主唔使一開波就打：前期多數留住（後手、保底、殺分），後期或者主牌多先慢慢打
           let hold = n > 18 ? 34 : n > 10 ? 22 : 8;
@@ -372,7 +398,27 @@ const AI = (() => {
         sc += Math.random() * 8 - 4;
         if (!b || sc > b.sc) b = { sc, cards: comp.cards, s, comp };
       }
+      // 甩牌：同一門有幾組肯定最大嘅牌（例如 AA，加上 K Q J 出晒之後嘅 1010），可以一齊出。
+      // 唔係次次都甩：有時留住慢慢打，保住控制權
+      const tops = decompose(bySuit[s], ctx).filter(comp => !comp.cards.some(avoidF) && isTopComp(G, p, comp, s));
+      if (tops.length >= 2) {
+        const cards = tops.flatMap(comp => comp.cards);
+        const li = analyzePlay(cards, ctx);
+        if (li && li.comps.every(comp => isTopComp(G, p, comp, s))) {
+          let sc = cards.length * 10 + sumPts(cards) * 0.5 + 6;
+          if (s === 'T') {
+            let hold = n > 18 ? 34 : n > 10 ? 22 : 8;
+            if (trumpHeavy) hold -= 12;
+            if (p === G.dealer) hold -= 8;
+            sc -= hold * (0.6 + Math.random() * 0.8) * (1 + cards.length * 0.15);
+          } else if (opps.some(q => likelyVoid(G, q, s))) sc -= 25 + cards.length * 4;
+          if (Math.random() < 0.2) sc -= 100;
+          sc += Math.random() * 8 - 4;
+          if (!b || sc > b.sc) b = { sc, cards, s, throw: true };
+        }
+      }
     }
+    if (b && b.throw && b.sc > 0) return b.cards;
     if (b && b.sc > 0) return splitJokers(b.cards);
 
     const lowKey = c => cardIdx(c, ctx) + cardPoints(c) * 1.5;
@@ -470,12 +516,17 @@ const AI = (() => {
       if (topness <= 0) return 0;
       return topness * 2.5 * (handLen <= 8 ? 1.6 : 1);
     }
-    return isTop(G, p, 1, i, s) ? 4 : 0;
+    if (isTop(G, p, 1, i, s)) return 4;
+    // 未係最大但都幾大（例如 A 出咗之後嘅 K、Q）：留住遲啲可能做大牌；比佢大嘅牌仲有越多，價值越細
+    let higher = 0;
+    for (const k of ALL_IDS) if (effSuit(k, ctx) === s && cardIdx(k, ctx) > i) higher += unseen(G, p, cardKey(k));
+    return 3.5 * Math.pow(0.72, higher);
   }
   /* 拆對／拆三條嘅代價：對子、三條（尤其大嘅、主牌、可以連成拖拉機嘅）留住遲啲有用——
    * 可以用嚟跟對、殺對，或者大嘅時候幫隊友攞分。細嘅對都值得留，寧願出單張；
-   * 不過唔係死規矩：有時寧願送少少分都留對，有時又值得拆。 */
-  function breakPen(G, p, cs, hand) {
+   * 不過唔係死規矩：有時寧願送少少分都留對，有時又值得拆。
+   * loose：今次「肯拆細對」（例如拆 33，留返大嘅單張）。 */
+  function breakPen(G, p, cs, hand, loose = false) {
     const ctx = G.ctx, n = hand.length;
     if (n <= 2) return 0;
     let pen = 0;
@@ -492,6 +543,7 @@ const AI = (() => {
       if (hand.some(x => effSuit(x, ctx) === s && Math.abs(cardIdx(x, ctx) - i) === 1 && cnt(hand, cardKey(x)) >= 2)) v += 3;
       if (have === 3) v *= use === 1 ? 0.6 : 1.2;
       if (n <= 6) v *= 0.5;
+      if (loose && s !== 'T' && i <= 6 && !(have === 2 && hand.some(x => effSuit(x, ctx) === s && Math.abs(cardIdx(x, ctx) - i) === 1 && cnt(hand, cardKey(x)) >= 2))) v *= 0.3;
       pen += v;
     }
     return pen * (0.6 + Math.random() * 0.8);
@@ -519,6 +571,7 @@ const AI = (() => {
     const spW = safeProb(G, p, bestV, ld, opsAfter);
 
     const hand = G.players[p].hand;
+    const loose = Math.random() < 0.35;   // 今次肯唔肯拆細對：策略冇一定
     const info = cands.map(cs => {
       const v = matchValue(cs, ld, ctx);
       const wins = v !== null && v > bestV;
@@ -530,8 +583,9 @@ const AI = (() => {
       let pen = plainCost * 0.25 + trumpCost * (ld.suit === 'T' ? 0.3 : 0.5);
       const stake = trickPts + pts + F;
       pen += cs.reduce((a, c) => a + (effSuit(c, ctx) === 'T' ? holdVal(G, p, c, hand.length) * (dup(c) ? 0.5 : 1) : 0), 0);
-      if (trickPts === 0 && after > 0) pen += cs.reduce((a, c) => a + (effSuit(c, ctx) !== 'T' ? holdVal(G, p, c, G.players[p].hand.length) : 0), 0);
-      pen += breakPen(G, p, cs, hand);
+      // 副牌大牌：贏唔到就係浪費；贏到但冇分搶都唔抵
+      if (!wins || (trickPts === 0 && after > 0)) pen += cs.reduce((a, c) => a + (effSuit(c, ctx) !== 'T' ? holdVal(G, p, c, hand.length) : 0), 0);
+      pen += breakPen(G, p, cs, hand, loose);
       let ev;
       if (wins) {
         const sp = safeProb(G, p, v, ld, opsAfter);
