@@ -405,9 +405,12 @@ const AI = (() => {
       const others = [0, 1, 2, 3, 4].filter(q => q !== p);
       const suitScore = s => -bySuit[s].length + others.reduce((a, q) => a + (likelyVoid(G, q, s) ? relation(G, p, q) * 5 : 0), 0);
       nonT.sort((a, c) => suitScore(c) - suitScore(a));
+      // 出細單張：盡量唔拆對（拆對有代價，見 breakPen）
       for (const s of nonT) {
-        const cs = bySuit[s].filter(c => cardPoints(c) === 0 && !avoidF(c)).sort((a, c) => cardIdx(a, ctx) - cardIdx(c, ctx));
-        if (cs.length) return [cs[0]];
+        const cs = bySuit[s].filter(c => cardPoints(c) === 0 && !avoidF(c));
+        if (!cs.length) continue;
+        const k = c => cardIdx(c, ctx) + breakPen(G, p, [c], hand) * 1.2;
+        return [cs.reduce((a, c) => (k(c) < k(a) ? c : a))];
       }
       const all = nonT.flatMap(s => bySuit[s]).sort((a, c) => lowKey(a) - lowKey(c));
       return [all[0]];
@@ -469,6 +472,30 @@ const AI = (() => {
     }
     return isTop(G, p, 1, i, s) ? 4 : 0;
   }
+  /* 拆對／拆三條嘅代價：對子、三條（尤其大嘅、主牌、可以連成拖拉機嘅）留住遲啲有用——
+   * 可以用嚟跟對、殺對，或者大嘅時候幫隊友攞分。細嘅對都值得留，寧願出單張；
+   * 不過唔係死規矩：有時寧願送少少分都留對，有時又值得拆。 */
+  function breakPen(G, p, cs, hand) {
+    const ctx = G.ctx, n = hand.length;
+    if (n <= 2) return 0;
+    let pen = 0;
+    const seen = new Set();
+    for (const c of cs) {
+      const key = cardKey(c);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const have = cnt(hand, key), use = cnt(cs, key);
+      if (have < 2 || use >= have) continue;
+      const s = effSuit(c, ctx), i = cardIdx(c, ctx);
+      let v = s === 'T' ? 5.5 + i * 0.5 : 4.5 + i * 0.45;
+      // 隔籬有對：可以連成拖拉機
+      if (hand.some(x => effSuit(x, ctx) === s && Math.abs(cardIdx(x, ctx) - i) === 1 && cnt(hand, cardKey(x)) >= 2)) v += 3;
+      if (have === 3) v *= use === 1 ? 0.6 : 1.2;
+      if (n <= 6) v *= 0.5;
+      pen += v;
+    }
+    return pen * (0.6 + Math.random() * 0.8);
+  }
   // 最後一輪：底牌分（閒家摳底／莊家保底）
   function kittyStake(G, p, n) {
     const kp = p === G.dealer ? sumPts(G.kitty) : 12;
@@ -504,6 +531,7 @@ const AI = (() => {
       const stake = trickPts + pts + F;
       pen += cs.reduce((a, c) => a + (effSuit(c, ctx) === 'T' ? holdVal(G, p, c, hand.length) * (dup(c) ? 0.5 : 1) : 0), 0);
       if (trickPts === 0 && after > 0) pen += cs.reduce((a, c) => a + (effSuit(c, ctx) !== 'T' ? holdVal(G, p, c, G.players[p].hand.length) : 0), 0);
+      pen += breakPen(G, p, cs, hand);
       let ev;
       if (wins) {
         const sp = safeProb(G, p, v, ld, opsAfter);

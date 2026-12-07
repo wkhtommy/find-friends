@@ -15,7 +15,6 @@ const NET = {
 };
 const PEER_PREFIX = 'zhaopengyou-hk-';
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const AI_NAMES = ['電腦甲', '電腦乙', '電腦丙', '電腦丁', '電腦戊'];
 
 function newCode() { let s = ''; for (let i = 0; i < 4; i++) s += CODE_CHARS[rand(CODE_CHARS.length)]; return s; }
 function netSend(conn, msg) { try { if (conn && conn.open) conn.send(msg); } catch (e) { /* 斷咗線就算 */ } }
@@ -28,7 +27,7 @@ function roomLink() {
 }
 function peerReady() {
   if (typeof Peer === 'undefined') {
-    netFail('載入唔到網上連線元件（PeerJS）。請檢查部機有冇上到網，再重新整理網頁。');
+    netFail({ k: 'net.peerFail' });
     return false;
   }
   return true;
@@ -48,15 +47,19 @@ function netReset() {
   });
 }
 
-function netFail(text) {
+// e：錯誤訊息 {k, a}
+function netFail(e) {
   const wasClient = NET.mode === 'client';
   const name = NET.name, code = NET.code;
   netReset();
   G.phase = 'setup';
-  showModal(`<h2>連線問題</h2><p>${esc(text)}</p>
-    <div class="btnrow">${wasClient && code ? '<button id="nRetry">再試一次</button>' : ''}<button id="nBack" class="sec">返主畫面</button></div>`);
+  showNetFail(e, wasClient && code ? { name, code } : null);
+}
+function showNetFail(e, retry) {
+  showModal(`<h2>${t('net.problem')}</h2><p>${tx(e)}</p>
+    <div class="btnrow">${retry ? `<button id="nRetry">${t('btn.retry')}</button>` : ''}<button id="nBack" class="sec">${t('btn.back')}</button></div>`, () => showNetFail(e, retry));
   $('#nBack').onclick = () => showSetup();
-  const r = $('#nRetry'); if (r) r.onclick = () => clientJoin(name, code);
+  const r = $('#nRetry'); if (r) r.onclick = () => clientJoin(retry.name, retry.code);
 }
 
 /* ================= 主機 ================= */
@@ -67,7 +70,7 @@ function hostOpen(name, speed, tries = 0) {
   NET.lobbyNames[0] = name;
   NET.code = newCode();
   G.phase = 'lobby';
-  showModal(`<h2>開緊房…</h2><p class="dim">連緊配對伺服器</p>`);
+  showModal(`<h2>${t('net.opening')}</h2><p class="dim">${t('net.signal')}</p>`);
   const peer = new Peer(PEER_PREFIX + NET.code);
   NET.peer = peer;
   peer.on('open', () => { if (NET.peer === peer) showHostLobby(); });
@@ -77,7 +80,7 @@ function hostOpen(name, speed, tries = 0) {
     if (NET.peer !== peer) return;
     if (err.type === 'unavailable-id' && tries < 5) { hostOpen(name, speed, tries + 1); return; }
     if (err.type === 'peer-unavailable' || err.type === 'network' && NET.started) return;
-    if (!NET.started) netFail('開唔到房（' + err.type + '）。請檢查網絡再試。');
+    if (!NET.started) netFail({ k: 'net.openFail', a: { e: String(err.type) } });
   });
 }
 
@@ -107,11 +110,11 @@ function uniqueName(name, skip) {
 }
 
 function hostHello(conn, d) {
-  let name = String(d.name || '').trim().slice(0, 8) || '玩家';
+  let name = String(d.name || '').trim().slice(0, 8) || t('player.x');
   if (!NET.started) {
     if (NET.seatConn.includes(conn)) return;
     const free = [1, 2, 3, 4].find(i => !NET.seatConn[i]);
-    if (free == null) { netSend(conn, { t: 'reject', text: '房間已經滿咗（5 個位都有人）' }); setTimeout(() => conn.close(), 800); return; }
+    if (free == null) { netSend(conn, { t: 'reject', e: { k: 'net.full' } }); setTimeout(() => conn.close(), 800); return; }
     name = uniqueName(name, -1);
     NET.seatConn[free] = conn; NET.lobbyNames[free] = name;
     netSend(conn, { t: 'welcome', seat: free, code: NET.code });
@@ -125,18 +128,19 @@ function hostHello(conn, d) {
   let s = P.findIndex((pl, i) => i !== H && (pl.away || pl.remote) && pl.name === name);
   if (s < 0) s = P.findIndex((pl, i) => i !== H && pl.away);
   if (s < 0) s = P.findIndex((pl, i) => i !== H && !pl.human);
-  if (s < 0) { netSend(conn, { t: 'reject', text: '遊戲已經開始，而且 5 個位都有真人' }); setTimeout(() => conn.close(), 800); return; }
+  if (s < 0) { netSend(conn, { t: 'reject', e: { k: 'net.fullGame' } }); setTimeout(() => conn.close(), 800); return; }
   const old = NET.seatConn[s];
   if (old && old !== conn) { NET.seatConn[s] = null; try { old.close(); } catch (e) { /* */ } }
   const pl = P[s];
-  if (pl.name !== name) pl.name = uniqueName(name, s);
+  if (pl.ai != null || pl.name !== name) pl.name = uniqueName(name, s);
+  pl.ai = null;
   pl.human = true; pl.remote = true; pl.away = false;
   NET.seatConn[s] = conn;
   G.humanCount = P.filter(x => x.human).length;
   netSend(conn, { t: 'welcome', seat: s, code: NET.code });
   netSend(conn, { t: 'logAll', list: G.log });
-  log(`📶 ${nm(s)} 入咗嚟坐第 ${s + 1} 位`);
-  toastAll(`${pl.name} 入咗房`);
+  log('log.joined', { p: { p: s }, n: s + 1 });
+  toastAll({ k: 'toast.joined', a: { p: { p: s } } });
   render();
 }
 
@@ -155,8 +159,8 @@ function hostDrop(conn) {
   const pl = G.players[seat];
   pl.human = false; pl.remote = false; pl.away = true;
   G.humanCount = G.players.filter(x => x.human).length;
-  log(`📴 ${nm(seat)} 斷咗線，電腦暫時代打（用同一個名再入房就接得返）`);
-  toastAll(`${pl.name} 斷咗線，電腦代打`);
+  log('log.dropped', { p: { p: seat } });
+  toastAll({ k: 'toast.dropped', a: { p: { p: seat } } });
   if (G.awaiting === seat) { G.awaiting = null; step(); } else render();
 }
 
@@ -165,8 +169,8 @@ function lobbyBroadcast() { netBroadcast({ t: 'lobby', names: NET.lobbyNames });
 function seatListHTML(names, mySeat) {
   return [0, 1, 2, 3, 4].map(i => {
     const n = names[i];
-    const who = n ? `👤 ${esc(n)}${i === 0 ? '（主機）' : ''}${i === mySeat ? ' <b class="win">← 你</b>' : ''}`
-      : `<span class="dim">🤖 ${AI_NAMES[i]}（空位，等緊人入…）</span>`;
+    const who = n ? `👤 ${esc(n)}${i === 0 ? t('net.host') : ''}${i === mySeat ? ` <b class="win">${t('net.you')}</b>` : ''}`
+      : `<span class="dim">${t('net.empty', { ai: esc(t('ai.' + i)) })}</span>`;
     return `<div class="frow seatrow">${i + 1}. ${who}</div>`;
   }).join('');
 }
@@ -175,20 +179,20 @@ function showHostLobby() {
   G.phase = 'lobby';
   const link = roomLink();
   const n = NET.lobbyNames.filter(Boolean).length;
-  showModal(`<h2>網上房間</h2>
-    <p>房間碼：<span class="roomcode">${NET.code}</span></p>
-    ${link ? `<div class="frow">叫朋友打開：<input id="hLink" class="linkbox" readonly value="${esc(link)}"><button id="hCopy" class="sec">複製</button></div>`
-      : '<p class="err">⚠ 而家係用檔案（file://）開，朋友入唔到。要放上網（例如 GitHub Pages）先得。</p>'}
-    <p class="dim">朋友打開同一個網址 → 揀「加入房間」→ 輸入房間碼。冇人坐嘅位由電腦玩；遊戲開始之後都可以入嚟頂替電腦。開始嗰陣會<b>隨機分座位</b>。</p>
+  showModal(`<h2>${t('net.room')}</h2>
+    <p>${t('net.code')} <span class="roomcode">${NET.code}</span></p>
+    ${link ? `<div class="frow">${t('net.invite')} <input id="hLink" class="linkbox" readonly value="${esc(link)}"><button id="hCopy" class="sec">${t('btn.copy')}</button></div>`
+      : `<p class="err">${t('net.fileWarn')}</p>`}
+    <p class="dim">${t('net.lobbyTip')}</p>
     ${seatListHTML(NET.lobbyNames, 0)}
-    <div class="frow">電腦速度：<select id="hSpd"><option value="350">快</option><option value="750">中</option><option value="1300">慢</option></select></div>
-    <div class="btnrow"><button id="hClose" class="sec">散房</button><button id="hGo">開始遊戲（${n} 個真人）</button></div>`);
+    <div class="frow">${t('setup.speed')} <select id="hSpd"><option value="350">${t('spd.fast')}</option><option value="750">${t('spd.mid')}</option><option value="1300">${t('spd.slow')}</option></select></div>
+    <div class="btnrow"><button id="hClose" class="sec">${t('net.close')}</button><button id="hGo">${t('net.start', { n })}</button></div>`, showHostLobby);
   const spd = $('#hSpd'); spd.value = String(NET.speed); spd.onchange = () => { NET.speed = +spd.value; };
   const cp = $('#hCopy');
   if (cp) cp.onclick = () => {
     const box = $('#hLink'); box.select();
     (navigator.clipboard ? navigator.clipboard.writeText(box.value) : Promise.reject()).then(
-      () => toast('已複製連結'), () => { document.execCommand('copy'); toast('已複製連結'); });
+      () => toast(t('toast.copied')), () => { document.execCommand('copy'); toast(t('toast.copied')); });
   };
   $('#hClose').onclick = () => showSetup('host');
   $('#hGo').onclick = hostStart;
@@ -200,7 +204,7 @@ function hostStart() {
   const people = [{ name: NET.name, conn: null }];
   for (let i = 1; i < 5; i++) if (NET.seatConn[i]) people.push({ name: NET.lobbyNames[i], conn: NET.seatConn[i] });
   const seats = shuffle([0, 1, 2, 3, 4]);
-  const players = [0, 1, 2, 3, 4].map(i => ({ name: AI_NAMES[i], human: false }));
+  const players = [0, 1, 2, 3, 4].map(i => ({ name: '', ai: i, human: false }));
   const conns = [null, null, null, null, null];
   people.forEach((pp, k) => {
     const s = seats[k];
@@ -210,7 +214,7 @@ function hostStart() {
   NET.seatConn = conns;
   NET.seatConn.forEach((c, s) => c && netSend(c, { t: 'welcome', seat: s, code: NET.code }));
   newMatch({ speed: NET.speed, players });
-  log(`座位隨機編排：${players.map((pl, i) => `${i + 1}. ${esc(pl.name)}`).join('　')}`);
+  log('log.seats', { list: [0, 1, 2, 3, 4].map(p => ({ p })) });
 }
 
 // 狀態有變就喺同一輪事件完咗之後一次過send俾每個客人（佢自己嗰份）
@@ -231,11 +235,11 @@ function clientJoin(name, code) {
   code = String(code || '').trim().toUpperCase();
   NET.mode = 'client'; NET.lost = false; NET.name = name; NET.code = code;
   G.phase = 'lobby'; G.players = []; G.handNo = 0;
-  showModal(`<h2>入緊房 ${esc(code)}…</h2><p class="dim">連緊主機</p><div class="btnrow"><button id="nBack" class="sec">取消</button></div>`);
+  showModal(`<h2>${t('net.joining', { c: esc(code) })}</h2><p class="dim">${t('net.connHost')}</p><div class="btnrow"><button id="nBack" class="sec">${t('btn.cancel')}</button></div>`);
   $('#nBack').onclick = () => showSetup('join');
   const peer = new Peer();
   NET.peer = peer;
-  NET.welcomeTimer = setTimeout(() => { if (NET.peer === peer && NET.seat == null) netFail(`連唔到房間 ${code}（超時）。檢查下房間碼，或者主機係咪仲開住網頁。`); }, 20000);
+  NET.welcomeTimer = setTimeout(() => { if (NET.peer === peer && NET.seat == null) netFail({ k: 'net.timeout', a: { c: code } }); }, 20000);
   peer.on('open', () => {
     if (NET.peer !== peer) return;
     const conn = peer.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' });
@@ -248,8 +252,8 @@ function clientJoin(name, code) {
   peer.on('disconnected', () => { if (NET.peer === peer && !peer.destroyed) { try { peer.reconnect(); } catch (e) { /* */ } } });
   peer.on('error', err => {
     if (NET.peer !== peer || NET.lost) return;
-    if (err.type === 'peer-unavailable') netFail(`搵唔到房間 ${code}。檢查下房間碼啱唔啱，或者主機係咪仲開住網頁。`);
-    else if (NET.seat == null) netFail('連線出錯（' + err.type + '）。');
+    if (err.type === 'peer-unavailable') netFail({ k: 'net.noRoom', a: { c: code } });
+    else if (NET.seat == null) netFail({ k: 'net.err', a: { e: String(err.type) } });
   });
 }
 
@@ -264,36 +268,38 @@ function clientRecv(d) {
       if (!NET.inGame) showClientLobby();
       break;
     case 'lobby': NET.lobbyNames = d.names; if (!NET.inGame && NET.seat != null) showClientLobby(); break;
-    case 'logAll': G.log = []; $('#log').innerHTML = ''; (d.list || []).forEach(h => log(h)); break;
-    case 'log': log(d.html); break;
-    case 'toast': toast(d.text); break;
-    case 'err': G.msg = d.text; renderActions(); break;
+    case 'logAll': G.log = (d.list || []).slice(-400); renderLog(); break;
+    case 'log': if (d.e) addLog(d.e); break;
+    case 'toast': if (d.e) toast(d.e); break;
+    case 'err': G.msg = d.e || ''; renderActions(); break;
     case 'state':
       if (!NET.inGame) { NET.inGame = true; hideModal(); }
       NET.seat = d.v.seat;
       applyView(d.v);
       break;
-    case 'reject': netFail(d.text); break;
-    case 'closed': netFail('主機已經散咗房。'); break;
+    case 'reject': netFail(d.e); break;
+    case 'closed': netFail({ k: 'net.closed' }); break;
   }
 }
 
 function clientLost() {
   if (NET.mode !== 'client' || NET.lost) return;
   NET.lost = true;
-  const name = NET.name, code = NET.code;
-  showModal(`<h2>同主機斷咗線</h2><p>可能係網絡唔穩定，或者主機閂咗網頁。重新連線之後會坐返同一個位（斷線期間電腦會幫你打）。</p>
-    <div class="btnrow"><button id="nBack" class="sec">返主畫面</button><button id="nRetry">重新連線</button></div>`);
+  showClientLost(NET.name, NET.code);
+}
+function showClientLost(name, code) {
+  showModal(`<h2>${t('net.lostT')}</h2><p>${t('net.lostB')}</p>
+    <div class="btnrow"><button id="nBack" class="sec">${t('btn.back')}</button><button id="nRetry">${t('btn.reconnect')}</button></div>`, () => showClientLost(name, code));
   $('#nRetry').onclick = () => clientJoin(name, code);
   $('#nBack').onclick = () => showSetup('join');
 }
 
 function showClientLobby() {
   G.phase = 'lobby';
-  showModal(`<h2>房間 ${esc(NET.code)}</h2>
+  showModal(`<h2>${t('net.roomT', { c: esc(NET.code) })}</h2>
     ${seatListHTML(NET.lobbyNames, NET.seat)}
-    <p class="dim">等緊主機開始遊戲…（開始嗰陣會隨機分座位）</p>
-    <div class="btnrow"><button id="nBack" class="sec">離開</button></div>`);
+    <p class="dim">${t('net.waitStart')}</p>
+    <div class="btnrow"><button id="nBack" class="sec">${t('btn.leave')}</button></div>`, showClientLobby);
   $('#nBack').onclick = () => showSetup('join');
 }
 
@@ -306,7 +312,7 @@ function applyView(v) {
   Object.assign(G, {
     phase: v.phase, handNo: v.handNo, dealer: v.dealer, ctx: v.ctx, bidLevel: v.bidLevel, trumpDecided: v.trumpDecided,
     bid: v.bid, friend: v.friend, team: v.team, trick: v.trick, lastTrick: v.lastTrick, turn: v.turn, awaiting: v.awaiting,
-    dealIdx: v.dealIdx, kitty: v.kitty, endHtml: v.endHtml, nextDealer: v.nextDealer, matchOver: v.matchOver,
+    dealIdx: v.dealIdx, kitty: v.kitty, endData: v.endData, tricks: v.tricks || [], nextDealer: v.nextDealer, matchOver: v.matchOver,
     sugg: v.sugg, friendSug: v.friendSug, viewer: v.seat, hotseat: false
   });
   G.kittyNew = v.kittyNew ? new Set(v.kittyNew) : null;

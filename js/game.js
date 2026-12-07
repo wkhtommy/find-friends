@@ -11,44 +11,56 @@ const G = {
 const $ = s => document.querySelector(s);
 const rand = n => Math.floor(Math.random() * n);
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-const nm = p => esc(G.players[p].name);
+// 電腦玩家冇固定名，用而家語言顯示
+const nm = p => { const pl = G.players[p]; return pl.ai != null ? esc(t('ai.' + pl.ai)) : esc(pl.name); };
 const rel = p => (p - G.viewer + 5) % 5;
 const cardHTML = c => `<span class="${isRed(c) ? 'r' : 'b'}">${cardName(c)}</span>`;
 const cardsHTML = cs => cs.map(cardHTML).join(' ');
 const delay = () => (G.cfg ? G.cfg.speed : 700);
 
-function log(html) {
-  G.log.push(html);
+// 記錄用結構化格式 {k, a}：每部機用自己嘅語言顯示，轉語言時可以重畫
+function log(k, a) {
+  const e = { k, a };
+  addLog(e);
+  if (NET.mode === 'host') netBroadcast({ t: 'log', e });
+}
+function addLog(e) {
+  G.log.push(e);
   if (G.log.length > 400) G.log.shift();
   const el = $('#log');
-  const d = document.createElement('div'); d.className = 'ln'; d.innerHTML = html;
+  const d = document.createElement('div'); d.className = 'ln'; d.innerHTML = tx(e);
   el.appendChild(d);
   while (el.children.length > 400) el.removeChild(el.firstChild);
   el.scrollTop = el.scrollHeight;
-  if (NET.mode === 'host') netBroadcast({ t: 'log', html });
 }
-function toast(text) {
-  const t = $('#toast'); t.textContent = text; t.classList.add('show');
-  clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove('show'), 2200);
+function renderLog() {
+  const el = $('#log');
+  el.innerHTML = G.log.map(e => `<div class="ln">${tx(e)}</div>`).join('');
+  el.scrollTop = el.scrollHeight;
 }
-function toastAll(text) { toast(text); netBroadcast({ t: 'toast', text }); }
-function toastSeat(p, text) {
-  if (isRemote(p)) netSendSeat(p, { t: 'toast', text });
-  else if (G.players[p].human) toast(text);
+// x：文字或者 {k, a}
+function toast(x) {
+  const el = $('#toast'); el.textContent = typeof x === 'string' ? x : plainText(tx(x)); el.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 2200);
+}
+function toastAll(e) { toast(e); netBroadcast({ t: 'toast', e }); }
+function toastSeat(p, e) {
+  if (isRemote(p)) netSendSeat(p, { t: 'toast', e });
+  else if (G.players[p].human) toast(e);
 }
 
 /* ================= 開局 ================= */
 function newMatch(cfg) {
   G.token++;
   G.cfg = cfg;
-  G.players = cfg.players.map(pl => ({ name: pl.name, human: pl.human, remote: !!pl.remote, away: !!pl.away, level: 2, hand: [], points: 0 }));
+  G.players = cfg.players.map(pl => ({ name: pl.name, ai: pl.ai != null ? pl.ai : null, human: pl.human, remote: !!pl.remote, away: !!pl.away, level: 2, hand: [], points: 0 }));
   G.humanCount = G.players.filter(p => p.human).length;
   G.hotseat = NET.mode === 'local' && G.humanCount > 1;   // 多人輪流用同一部機
   G.viewer = NET.mode === 'host' ? NET.hostSeat : Math.max(0, G.players.findIndex(p => p.human));
   G.dealer = null; G.handNo = 0; G.log = []; G.matchOver = false; G.stepSeq = 0; $('#log').innerHTML = '';
   if (NET.mode === 'host') netBroadcast({ t: 'logAll', list: [] });
   hideModal();
-  log('<b>新遊戲開始！</b>首局由亮主嘅玩家做莊。');
+  log('log.newMatch');
   startHand();
 }
 
@@ -70,9 +82,9 @@ function startHand() {
   G.played = new Map(); G.voids = [0, 1, 2, 3, 4].map(() => new Set()); G.shown = [0, 1, 2, 3, 4].map(() => new Set()); G.susp = [0, 0, 0, 0, 0];
   G.notes = [0, 1, 2, 3, 4].map(() => [0, 1, 2, 3, 4].map(() => new Set()));
   G.must = new Set(); G.dimSuit = null; G.autoSel = false;
-  G.kittyNew = null; G.sel = new Set(); G.msg = ''; G.sugg = null; G.friendSug = null; G.endShown = false;
+  G.kittyNew = null; G.sel = new Set(); G.msg = ''; G.tricks = []; G.sugg = null; G.friendSug = null; G.endShown = false;
   G.dealT0 = Date.now();
-  log(`<hr><b>—— 第 ${G.handNo} 局 ——</b> ${G.dealer === null ? '首局：亮主者做莊' : '莊家：' + nm(G.dealer)}，打 <b>${levelText(G.bidLevel)}</b>`);
+  log('log.hand', { n: G.handNo, who: G.dealer === null ? { k: 'log.firstDealer' } : { k: 'log.dealerIs', a: { p: { p: G.dealer } } }, lv: { lv: G.bidLevel } });
   if (live) {
     G.phase = 'dealing'; G.turn = null; G.awaiting = null;
     dealTick();
@@ -127,8 +139,8 @@ function placeBid(p, o) {
   if (G.bid && o.strength <= G.bid.strength) return;
   const over = G.bid && G.bid.player !== p;
   G.bid = { ...o, player: p };
-  log(`${nm(p)} ${over ? '反主' : '亮主'}：<b>${bidLabel(o, G.bidLevel)}</b>`);
-  const msg = `${G.players[p].name} ${over ? '反主' : '亮主'}：${bidLabel(o, G.bidLevel)}`;
+  const msg = { k: over ? 'log.over' : 'log.bid', a: { p: { p }, b: { bid: o, l: G.bidLevel } } };
+  log(msg.k, msg.a);
   if (NET.mode === 'host') toastAll(msg); else if (!G.players[p].human) toast(msg);
   // 發完牌之後有人亮：延長少少時間俾其他人反
   if (G.finalDeadline !== null) {
@@ -176,7 +188,7 @@ function doBid(p, opt) {
   if (opt) {
     G.bid = { ...opt, player: p };
     G.bidPasses = 0;
-    log(`${nm(p)} 亮主：<b>${bidLabel(opt, G.bidLevel)}</b>`);
+    log('log.bid', { p: { p }, b: { bid: opt, l: G.bidLevel } });
   } else {
     G.bidPasses++;
   }
@@ -187,8 +199,8 @@ function doBid(p, opt) {
 }
 function finishBidding() {
   if (!G.bid) {
-    log('冇人亮主，重新洗牌。');
-    toastAll('冇人亮主，重新洗牌');
+    log('log.noBid');
+    toastAll({ k: 'log.noBid' });
     G.handNo--;
     const tok = G.token;
     G.turn = null; render();
@@ -198,7 +210,7 @@ function finishBidding() {
   if (G.dealer === null) G.dealer = G.bid.player;
   G.ctx = { trumpSuit: G.bid.suit, level: G.players[G.dealer].level };
   G.trumpDecided = true;
-  log(`主牌定咗：<b>${trumpLabel()}</b>，莊家 <b>${nm(G.dealer)}</b> 攞底牌。`);
+  log('log.trump', { tr: { tr: G.ctx.trumpSuit }, p: { p: G.dealer } });
   const d = G.players[G.dealer];
   G.kittyNew = new Set(G.kitty.map(c => c.id));
   d.hand.push(...G.kitty);
@@ -214,7 +226,7 @@ function doDiscard(p, cards) {
   G.kitty = cards;
   G.kittyNew = null;
   G.sel = new Set();
-  log(`${nm(p)} 扣咗 7 張底牌。`);
+  log('log.discard', { p: { p } });
   G.phase = 'friend';
   G.turn = p;
   step();
@@ -222,7 +234,7 @@ function doDiscard(p, cards) {
 function doCallFriend(p, f) {
   G.friend = { card: { suit: f.suit, rank: f.rank }, n: f.n, seen: 0, player: null, resolved: false };
   if ($('#fOk')) hideModal();
-  log(`莊家 ${nm(p)} 叫朋友：<b class="hl">第 ${f.n} 張 ${cardHTML(G.friend.card)}</b>`);
+  log('log.call', { p: { p }, n: f.n, c: { c: G.friend.card } });
   G.phase = 'play';
   G.team = [p];
   G.trick = { leader: p, plays: [], lead: null };
@@ -238,12 +250,12 @@ function doPlay(p, cards) {
     if (leadInfo.comps.length > 1) {
       const forced = checkThrow(leadInfo, p, G.players, ctx);
       if (forced) {
-        log(`${nm(p)} 想甩 ${cardsHTML(sortHand(cards, ctx))}，<b class="bad">甩牌失敗！</b>要出返最細嗰組`);
-        toastSeat(p, '甩牌失敗！有人大得過，要出返最細嗰組');
+        log('log.throwFail', { p: { p }, cs: { cs: sortHand(cards, ctx) } });
+        toastSeat(p, { k: 'toast.throwFail' });
         cards = forced;
         leadInfo = analyzePlay(cards, ctx);
       } else {
-        log(`${nm(p)} <b>甩牌成功</b>`);
+        log('log.throwOk', { p: { p } });
       }
     }
     T.lead = leadInfo; T.leader = p;
@@ -255,7 +267,7 @@ function doPlay(p, cards) {
   pl.hand = pl.hand.filter(c => !ids.has(c.id));
   T.plays.push({ player: p, cards: sortHand(cards, ctx), lead: leadInfo });
   for (const c of cards) { const k = cardKey(c); G.played.set(k, (G.played.get(k) || 0) + 1); G.shown[p].add(effSuit(c, ctx)); }
-  log(`${nm(p)}：${cardsHTML(sortHand(cards, ctx))}`);
+  log('log.play', { p: { p }, cs: { cs: sortHand(cards, ctx) } });
 
   const f = G.friend;
   if (!f.resolved && f.card) {
@@ -266,11 +278,9 @@ function doPlay(p, cards) {
         if (f.seen === f.n) {
           f.resolved = true; f.player = p;
           G.team = p === G.dealer ? [G.dealer] : [G.dealer, p];
-          const msg = p === G.dealer
-            ? `莊家 ${nm(p)} 自己出咗第 ${f.n} 張 ${cardName(f.card)}，變成 1 打 4！`
-            : `${nm(p)} 出咗第 ${f.n} 張 ${cardName(f.card)}，就係莊家嘅朋友！`;
-          log(`<b class="hl">★ ${msg}</b>`);
-          toastAll(msg.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"'));
+          const msg = { k: p === G.dealer ? 'log.selfFriend' : 'log.friend', a: { p: { p }, n: f.n, c: { c: f.card } } };
+          log(msg.k, msg.a);
+          toastAll(msg);
           break;
         }
       }
@@ -293,7 +303,8 @@ function endTrick() {
   const pts = T.plays.reduce((a, pl) => a + sumPts(pl.cards), 0);
   G.players[w].points += pts;
   G.lastTrick = { plays: T.plays, winner: w, pts, lead: T.lead };
-  log(`→ <b>${nm(w)}</b> 贏呢輪${pts ? `，攞 <b>${pts}</b> 分` : ''}`);
+  G.tricks.push({ plays: T.plays, winner: w, pts });
+  if (pts) log('log.winPts', { p: { p: w }, n: pts }); else log('log.win', { p: { p: w } });
   if (G.players.every(pl => pl.hand.length === 0)) { endHand(w); return; }
   G.trick = { leader: w, plays: [], lead: null };
   G.turn = w;
@@ -328,47 +339,59 @@ function endHand(lastW) {
   else next = [...defs].sort((a, b) => ((a - d + 5) % 5) - ((b - d + 5) % 5))[0];
   G.nextDealer = next;
 
-  let resultTxt;
-  if (res.side === 'dealer') resultTxt = `莊家方守住！${solo ? '（1 打 4，升級加倍）' : ''}莊家方每人升 <b>${up}</b> 級。`;
-  else if (up === 0) resultTxt = `閒家上台！（唔升級）`;
-  else resultTxt = `閒家上台，閒家每人升 <b>${up}</b> 級！`;
-  log(`<b>本局結束</b>：閒家共 ${total} 分。${resultTxt}`);
+  let r;
+  if (res.side === 'dealer') r = { k: solo ? 'res.dealerSolo' : 'res.dealer', a: { n: up } };
+  else if (up === 0) r = { k: 'res.up0' };
+  else r = { k: 'res.def', a: { n: up } };
+  log('log.handEnd', { n: total, r });
 
   const champs = [0, 1, 2, 3, 4].filter(i => G.players[i].level > 14);
   G.matchOver = champs.length > 0;
-  const rows = G.players.map((pl, i) => {
-    const role = i === d ? '<span class="tag dealer">莊</span>' : team.includes(i) ? '<span class="tag friend">朋友</span>' : '<span class="tag def">閒</span>';
-    const chg = pl.level !== before[i] ? `<b class="up">${levelText(before[i])} → ${levelText(pl.level)}</b>` : levelText(pl.level);
-    return `<tr><td>${pl.human ? '👤' : '🤖'} ${esc(pl.name)}</td><td>${role}</td><td>${pl.points}</td><td>${chg}</td></tr>`;
-  }).join('');
-  const kittyCards = sortHand(G.kitty, G.ctx).map(c => cardEl(c, { sm: true }).outerHTML).join('');
-  let html = `<h2>第 ${G.handNo} 局結束</h2>
-    <p>莊家方：${team.map(nm).join('、')}${solo ? '（1 打 4）' : ''}　朋友條件：第 ${G.friend.n} 張 ${cardHTML(G.friend.card)}${G.friend.resolved ? '' : '（無人出到）'}</p>
-    <p>閒家手上得分：<b>${defPts}</b>　底牌分：${kPts}${lastByDef ? `（閒家摳底 ×${mult} = <b>${bonus}</b>）` : '（莊家方贏最後一輪，唔計）'}</p>
-    <p class="big">閒家總分：<b>${total}</b> / 300　→　${resultTxt}</p>
-    <table class="sum"><tr><th>玩家</th><th>身份</th><th>得分</th><th>級數</th></tr>${rows}</table>
-    <div class="kittyRow"><span>底牌：</span>${kittyCards}</div>`;
-  if (champs.length) {
-    html += `<p class="big win">🏆 ${champs.map(nm).join('、')} 打過 A，贏咗成場！</p>
-      <div class="btnrow"><button id="mNew">再嚟一場</button></div>`;
-  } else {
-    html += `<p>下一局莊家：<b>${nm(next)}</b>（打 ${levelText(G.players[next].level)}）</p>
-      <div class="btnrow"><button id="mNext">下一局</button></div>`;
-  }
-  G.endHtml = html;
+  // 局尾資料：每部機自己用自己語言畫
+  G.endData = {
+    handNo: G.handNo, dealer: d, team, solo, friend: { n: G.friend.n, card: G.friend.card, resolved: G.friend.resolved },
+    defPts, kPts, lastByDef, mult, bonus, total, r, champs, next,
+    rows: G.players.map((pl, i) => ({ points: pl.points, before: before[i], after: pl.level })),
+    kitty: sortHand(G.kitty, G.ctx)
+  };
   G.endShown = true;
   render();
   showEndModal();
 }
+function endHTML(D) {
+  const tag = i => i === D.dealer ? `<span class="tag dealer">${t('role.dealer')}</span>` : D.team.includes(i) ? `<span class="tag friend">${t('role.friend')}</span>` : `<span class="tag def">${t('role.def')}</span>`;
+  const rows = D.rows.map((rw, i) => {
+    const chg = rw.after !== rw.before ? `<b class="up">${levelText(rw.before)} → ${levelText(rw.after)}</b>` : levelText(rw.after);
+    return `<tr><td>${G.players[i].human ? '👤' : '🤖'} ${nm(i)}</td><td>${tag(i)}</td><td>${rw.points}</td><td>${chg}</td></tr>`;
+  }).join('');
+  const kittyCards = D.kitty.map(c => cardEl(c, { sm: true }).outerHTML).join('');
+  const names = list => list.map(nm).join(t('sep'));
+  const res = tx(D.r);
+  let html = `<h2>${t('end.title', { n: D.handNo })}</h2>
+    <p>${t('end.team', { names: names(D.team) })}${D.solo ? t('end.solo') : ''}　${t('end.cond', { n: D.friend.n, c: cardHTML(D.friend.card) })}${D.friend.resolved ? '' : t('end.nofriend')}</p>
+    <p>${t('end.pts', { d: D.defPts, k: D.kPts })}${D.lastByDef ? t('end.dig', { m: D.mult, b: D.bonus }) : t('end.nodig')}</p>
+    <p class="big">${t('end.total', { n: D.total, r: res })}</p>
+    <table class="sum"><tr><th>${t('end.player')}</th><th>${t('end.role')}</th><th>${t('end.points')}</th><th>${t('end.level')}</th></tr>${rows}</table>
+    <div class="kittyRow"><span>${t('end.kitty')}</span>${kittyCards}</div>`;
+  if (D.champs.length) {
+    html += `<p class="big win">${t('end.champ', { names: names(D.champs) })}</p>
+      <div class="btnrow"><button id="mNew">${t('end.again')}</button></div>`;
+  } else {
+    html += `<p>${t('end.next', { p: nm(D.next), lv: levelText(G.players[D.next].level) })}</p>
+      <div class="btnrow"><button id="mNext">${t('end.nextBtn')}</button></div>`;
+  }
+  return html;
+}
 function showEndModal() {
-  showModal(G.endHtml);
+  if (!G.endData) return;
+  showModal(endHTML(G.endData), showEndModal);
   const bNew = $('#mNew'), bNext = $('#mNext');
   if (bNew) {
-    if (NET.mode === 'client') bNew.outerHTML = '<span id="mWait" class="dim">等主機開新一場…</span>';
-    else if (NET.mode === 'host') bNew.onclick = () => newMatch({ speed: G.cfg.speed, players: G.players.map(pl => ({ name: pl.name, human: pl.human, remote: pl.remote, away: pl.away })) });
+    if (NET.mode === 'client') bNew.outerHTML = `<span id="mWait" class="dim">${t('end.waitHost')}</span>`;
+    else if (NET.mode === 'host') bNew.onclick = () => newMatch({ speed: G.cfg.speed, players: G.players.map(pl => ({ name: pl.name, ai: pl.ai, human: pl.human, remote: pl.remote, away: pl.away })) });
     else bNew.onclick = () => showSetup();
   }
-  if (bNext) bNext.onclick = () => { bNext.disabled = true; bNext.textContent = '開緊…'; sendAct({ t: 'next' }); };
+  if (bNext) bNext.onclick = () => { bNext.disabled = true; bNext.textContent = t('end.starting'); sendAct({ t: 'next' }); };
 }
 
 /* ================= 動作入口 =================
@@ -381,9 +404,9 @@ function hostAct(p, a) {
   const pl = G.players[p];
   if (!pl || !a) return;
   const sameBid = o => o.suit === (a.suit || null) && o.joker === (a.joker || 0) && o.count === a.count;
-  const reject = text => {
-    if (isRemote(p)) { netSendSeat(p, { t: 'err', text }); netQueue(); }
-    else { G.msg = text; renderActions(); }
+  const reject = e => {
+    if (isRemote(p)) { netSendSeat(p, { t: 'err', e }); netQueue(); }
+    else { G.msg = e; renderActions(); }
   };
   switch (a.t) {
     case 'fast': if (G.phase === 'dealing') G.fastDeal = true; return;
@@ -412,7 +435,7 @@ function hostAct(p, a) {
     case 'discard': {
       if (G.phase !== 'kitty') return;
       const cs = cardsByIds(pl.hand, a.ids);
-      if (!cs || cs.length !== 7) { reject('要揀啱啱 7 張'); return; }
+      if (!cs || cs.length !== 7) { reject({ k: 'e.seven' }); return; }
       G.awaiting = null; clearHints(); doDiscard(p, cs);
       return;
     }
@@ -428,8 +451,8 @@ function hostAct(p, a) {
       if (G.phase !== 'play') return;
       const cs = cardsByIds(pl.hand, a.ids);
       let err = null;
-      if (!cs || !cs.length) err = '請揀牌';
-      else if (G.trick.plays.length === 0) { if (!analyzePlay(cs, G.ctx)) err = '首家出牌一定要同一門（所有主牌當一門）'; }
+      if (!cs || !cs.length) err = { k: 'e.pick' };
+      else if (G.trick.plays.length === 0) { if (!analyzePlay(cs, G.ctx)) err = { k: 'e.lead' }; }
       else err = validateFollow(pl.hand, cs, G.trick.lead, G.ctx);
       if (err) { reject(err); return; }
       G.awaiting = null; clearHints(); doPlay(p, cs);
@@ -452,11 +475,11 @@ function viewFor(s) {
     trumpDecided: G.trumpDecided, bid: G.bid, friend: G.friend, team: G.team, trick: G.trick, lastTrick: G.lastTrick,
     turn: G.turn, awaiting: G.awaiting, dealIdx: G.dealIdx,
     finalLeft: G.phase === 'dealing' && G.finalDeadline != null ? G.finalDeadline - Date.now() : null,
-    players: G.players.map(pl => ({ name: pl.name, human: pl.human, away: !!pl.away, level: pl.level, points: pl.points, n: pl.hand.length })),
+    players: G.players.map(pl => ({ name: pl.name, ai: pl.ai, human: pl.human, away: !!pl.away, level: pl.level, points: pl.points, n: pl.hand.length })),
     hand: G.players[s].hand,
     kitty: G.phase === 'handEnd' || (mineDealer && (G.phase === 'friend' || G.phase === 'play')) ? G.kitty : [],
     kittyNew: mineDealer && G.phase === 'kitty' && G.kittyNew ? [...G.kittyNew] : null,
-    endHtml: G.phase === 'handEnd' ? G.endHtml : null, nextDealer: G.nextDealer, matchOver: !!G.matchOver,
+    endData: G.phase === 'handEnd' ? G.endData : null, tricks: G.tricks, nextDealer: G.nextDealer, matchOver: !!G.matchOver,
     sugg: G.awaiting === s ? G.sugg : null, friendSug: G.awaiting === s ? G.friendSug : null
   };
 }
@@ -476,9 +499,9 @@ function selectedCards() {
 function humanPlay() {
   const p = G.viewer, hand = G.players[p].hand, cards = selectedCards();
   let err = null;
-  if (!cards.length) err = '請揀牌';
+  if (!cards.length) err = { k: 'e.pick' };
   else if (G.trick.plays.length === 0) {
-    if (!analyzePlay(cards, G.ctx)) err = '首家出牌一定要同一門（所有主牌當一門）';
+    if (!analyzePlay(cards, G.ctx)) err = { k: 'e.lead' };
   } else err = validateFollow(hand, cards, G.trick.lead, G.ctx);
   if (err) { G.msg = err; renderActions(); return; }
   G.sel = new Set(); G.msg = '';
@@ -501,14 +524,13 @@ function humanHint() {
 }
 function humanDiscard() {
   const cards = selectedCards();
-  if (cards.length !== 7) { G.msg = '要揀啱啱 7 張'; renderActions(); return; }
+  if (cards.length !== 7) { G.msg = { k: 'e.seven' }; renderActions(); return; }
   G.sel = new Set();
   clientWait();
   sendAct({ t: 'discard', ids: cards.map(c => c.id) });
 }
 
 /* ================= 提示 ================= */
-const HINT_LABEL = { auto: '提示：自動揀牌', must: '提示：只標必出', off: '提示：關' };
 // 輪到真人時：標出必出嘅牌、淡化唔出得嘅牌，自動模式仲會預先揀好建議
 function prepareHumanTurn(p) {
   clearHints();
@@ -530,7 +552,7 @@ function clearHints() { G.must = new Set(); G.dimSuit = null; G.autoSel = false;
 function setHintMode(m) {
   G.hintMode = m;
   localStorage.setItem('zpy_hint', m);
-  $('#btnHint').textContent = HINT_LABEL[m];
+  $('#btnHint').textContent = t('hint.' + m);
   if (G.awaiting != null && G.awaiting === G.viewer && (G.phase === 'play' || G.phase === 'kitty')) {
     G.sel = new Set(); prepareHumanTurn(G.awaiting); renderHand(); renderActions();
   }
@@ -538,15 +560,15 @@ function setHintMode(m) {
 
 /* ================= 畫面 ================= */
 function trumpLabel() {
-  if (!G.trumpDecided) return G.bid ? `${bidLabel(G.bid, G.bidLevel)}（${nm(G.bid.player)}）` : '未定';
-  return G.ctx.trumpSuit ? `<span class="${'HD'.includes(G.ctx.trumpSuit) ? 'r' : 'b'}">${SUIT_SYM[G.ctx.trumpSuit]}</span> ${SUIT_NAME[G.ctx.trumpSuit]}` : '無主';
+  if (!G.trumpDecided) return G.bid ? t('trump.pending', { b: bidLabel(G.bid, G.bidLevel), p: nm(G.bid.player) }) : t('info.undecided');
+  return trumpText(G.ctx.trumpSuit);
 }
 function cardEl(c, opt = {}) {
   const d = document.createElement('div');
   d.className = 'card' + (isRed(c) ? ' red' : '') + (opt.sm ? ' sm' : '') + (opt.trump ? ' trump' : '');
   if (c.suit === 'J') {
     d.classList.add('joker');
-    d.innerHTML = `<div class="jk">${c.rank === 16 ? '大<br>王' : '小<br>王'}</div><div class="mid">★</div>`;
+    d.innerHTML = `<div class="jk${t('jkface.long') ? ' long' : ''}">${t('jkface.' + c.rank)}</div><div class="mid">★</div>`;
   } else {
     d.innerHTML = `<div class="tl">${RANK_TXT[c.rank]}<span class="su">${SUIT_SYM[c.suit]}</span></div><div class="mid">${SUIT_SYM[c.suit]}</div>`;
   }
@@ -562,25 +584,26 @@ function render() {
 }
 function renderInfo() {
   const chips = [];
-  chips.push(`第 ${G.handNo} 局`);
-  chips.push(`莊家：${G.dealer != null ? nm(G.dealer) : '未定'}`);
-  chips.push(`打：<b>${levelText(G.ctx.level)}</b>`);
-  chips.push(`主：<b>${trumpLabel()}</b>`);
+  chips.push(t('info.hand', { n: G.handNo }));
+  chips.push(t('info.dealer', { x: G.dealer != null ? nm(G.dealer) : t('info.undecided') }));
+  chips.push(t('info.level', { lv: levelText(G.ctx.level) }));
+  chips.push(t('info.trump', { x: trumpLabel() }));
   if (G.friend.card) {
-    let t = `朋友：第 ${G.friend.n} 張 ${cardHTML(G.friend.card)}`;
-    if (G.friend.resolved) t += ` → <b>${G.friend.player === G.dealer ? '莊家自己（1打4）' : nm(G.friend.player)}</b>`;
-    else t += `（已出 ${G.friend.seen} 張）`;
-    chips.push(t);
+    let f = t('info.friend', { n: G.friend.n, c: cardHTML(G.friend.card) });
+    if (G.friend.resolved) f += ` → <b>${G.friend.player === G.dealer ? t('info.dealerSelf') : nm(G.friend.player)}</b>`;
+    else f += t('info.seen', { n: G.friend.seen });
+    chips.push(f);
   }
   if (G.phase === 'play' || G.phase === 'handEnd') {
     let s = 0;
-    if (G.friend.resolved) { G.players.forEach((pl, i) => { if (!G.team.includes(i)) s += pl.points; }); chips.push(`閒家得分：<b>${s}</b>`); }
-    else { G.players.forEach((pl, i) => { if (i !== G.dealer) s += pl.points; }); chips.push(`非莊家得分：<b>${s}</b>（朋友未現身）`); }
+    if (G.friend.resolved) { G.players.forEach((pl, i) => { if (!G.team.includes(i)) s += pl.points; }); chips.push(t('info.defPts', { n: s })); }
+    else { G.players.forEach((pl, i) => { if (i !== G.dealer) s += pl.points; }); chips.push(t('info.nonDealerPts', { n: s })); }
   }
   $('#info').innerHTML = chips.map(c => `<span class="chip">${c}</span>`).join('');
   const dealerView = G.viewer === G.dealer && (!G.hotseat || G.awaiting === G.viewer);
   $('#btnKitty').style.display = (G.phase === 'play' && dealerView && G.players[G.viewer].human) || G.phase === 'handEnd' ? '' : 'none';
   $('#btnLast').disabled = !G.lastTrick;
+  $('#btnPlayed').disabled = !(G.phase === 'play' || G.phase === 'handEnd');
 }
 function notesVisible() {
   return G.phase === 'play' && G.players[G.viewer] && G.players[G.viewer].human && (!G.hotseat || G.awaiting === G.viewer);
@@ -588,40 +611,40 @@ function notesVisible() {
 function notesHTML(p) {
   const set = G.notes[G.viewer][p];
   const list = SUITS.filter(s => s !== G.ctx.trumpSuit).concat('T');
-  return `<div class="notes">絕門：${list.map(s => `<span class="nb ${s === 'H' || s === 'D' ? 'red' : ''} ${set.has(s) ? 'on' : ''}" data-p="${p}" data-s="${s}" title="撳一下標記／取消">${s === 'T' ? '主' : SUIT_SYM[s]}</span>`).join('')}</div>`;
+  return `<div class="notes">${t('notes.title')}${list.map(s => `<span class="nb ${s === 'H' || s === 'D' ? 'red' : ''} ${set.has(s) ? 'on' : ''}" data-p="${p}" data-s="${s}" title="${esc(t('notes.tip'))}">${s === 'T' ? t('notes.trump') : SUIT_SYM[s]}</span>`).join('')}</div>`;
 }
 function seatHTML(p, withNotes) {
   const pl = G.players[p], tags = [];
-  if (p === G.dealer) tags.push('<span class="tag dealer">莊</span>');
-  if (G.friend.resolved && G.friend.player === p && p !== G.dealer) tags.push('<span class="tag friend">朋友</span>');
-  if (G.friend.resolved && !G.team.includes(p)) tags.push('<span class="tag def">閒</span>');
-  return `<div class="nm">${pl.away ? '📴' : pl.human ? '👤' : '🤖'} ${esc(pl.name)}${p === G.viewer && NET.mode !== 'local' ? '（你）' : ''} ${tags.join('')}</div>
-    <div class="st">級 <b>${levelText(pl.level)}</b>　手牌 <b>${pl.hand.length}</b>　得分 <b class="pts">${pl.points}</b></div>${withNotes ? notesHTML(p) : ''}`;
+  if (p === G.dealer) tags.push(`<span class="tag dealer">${t('role.dealer')}</span>`);
+  if (G.friend.resolved && G.friend.player === p && p !== G.dealer) tags.push(`<span class="tag friend">${t('role.friend')}</span>`);
+  if (G.friend.resolved && !G.team.includes(p)) tags.push(`<span class="tag def">${t('role.def')}</span>`);
+  return `<div class="nm">${pl.away ? '📴' : pl.human ? '👤' : '🤖'} ${nm(p)}${p === G.viewer && NET.mode !== 'local' ? t('seat.you') : ''} ${tags.join('')}</div>
+    <div class="st">${t('seat.stats', { lv: levelText(pl.level), n: pl.hand.length, p: pl.points })}</div>${withNotes ? notesHTML(p) : ''}`;
 }
 function renderTable() {
-  const t = $('#table');
-  t.innerHTML = '';
+  const tb = $('#table');
+  tb.innerHTML = '';
   for (let p = 0; p < 5; p++) {
     const r = rel(p);
     if (r === 0) continue;
     const d = document.createElement('div');
     d.className = 'seat pos' + r + (G.turn === p ? ' turn' : '');
     d.innerHTML = seatHTML(p, notesVisible());
-    t.appendChild(d);
+    tb.appendChild(d);
   }
   const center = document.createElement('div');
   center.className = 'center';
   if (G.phase === 'play' && G.trick.plays.length) {
     const pts = G.trick.plays.reduce((a, pl) => a + sumPts(pl.cards), 0);
-    center.innerHTML = `${leadDesc(G.trick.lead)}<br>本輪分數：<b>${pts}</b>`;
+    center.innerHTML = t('ctr.trick', { d: leadDesc(G.trick.lead), n: pts });
   } else if (G.phase === 'bidding' || G.phase === 'dealing') {
-    center.innerHTML = G.bid ? `${nm(G.bid.player)} 亮咗<br><b>${bidLabel(G.bid, G.bidLevel)}</b>` : '亮主中…';
+    center.innerHTML = G.bid ? t('ctr.bid', { p: nm(G.bid.player), b: bidLabel(G.bid, G.bidLevel) }) : t('ctr.bidding');
   } else if (G.phase === 'kitty') {
-    center.innerHTML = `${nm(G.dealer)} 扣底中…`;
+    center.innerHTML = t('ctr.kitty', { p: nm(G.dealer) });
   } else if (G.phase === 'friend') {
-    center.innerHTML = `${nm(G.dealer)} 叫朋友中…`;
+    center.innerHTML = t('ctr.friend', { p: nm(G.dealer) });
   }
-  t.appendChild(center);
+  tb.appendChild(center);
 
   if (G.phase === 'play') {
     const plays = G.trick.plays;
@@ -630,13 +653,13 @@ function renderTable() {
       const s = document.createElement('div');
       s.className = 'slot s' + rel(pl.player) + (i === winIdx ? ' win' : '') + (i === 0 ? ' lead' : '');
       pl.cards.forEach(c => s.appendChild(cardEl(c, { sm: true, trump: effSuit(c, G.ctx) === 'T' })));
-      t.appendChild(s);
+      tb.appendChild(s);
     });
   } else if ((G.phase === 'bidding' || G.phase === 'dealing') && G.bid) {
     const s = document.createElement('div');
     s.className = 'slot s' + rel(G.bid.player);
     bidCards(G.bid, G.bidLevel).forEach(c => s.appendChild(cardEl(c, { sm: true })));
-    t.appendChild(s);
+    tb.appendChild(s);
   }
 }
 function renderHand() {
@@ -683,96 +706,94 @@ function renderActions() {
   if (G.phase === 'dealing') {
     const me = G.viewer, pl = G.players[me];
     // 掣唔變就唔好重整，否則一路發牌會食咗啲撳掣
-    let t = G.dealIdx < 155 ? `發牌中（${G.dealIdx}/155）… 有 <b>${levelText(G.bidLevel)}</b> 就可以即刻亮主` :
-      `發完牌！仲有 <b>${Math.max(0, Math.ceil((G.finalDeadline - Date.now()) / 1000))}</b> 秒可以亮主／反主`;
-    if (G.bid) t += `　而家：${nm(G.bid.player)} 亮咗 <b>${bidLabel(G.bid, G.bidLevel)}</b>`;
+    let txt = G.dealIdx < 155 ? t('deal.progress', { i: G.dealIdx, lv: levelText(G.bidLevel) }) :
+      t('deal.final', { s: Math.max(0, Math.ceil((G.finalDeadline - Date.now()) / 1000)) });
+    if (G.bid) txt += t('deal.now', { p: nm(G.bid.player), b: bidLabel(G.bid, G.bidLevel) });
     const opts = pl.human ? bidOptions(pl.hand, G.bidLevel).filter(o => !G.bid || o.strength > G.bid.strength) : [];
-    const lab = o => (G.bid && G.bid.player !== me ? '反 ' : '亮 ') + bidLabel(o, G.bidLevel);
-    const sig = opts.map(lab).join('|') + (G.dealIdx < 155 ? '|fast' : '');
+    const lab = o => t(G.bid && G.bid.player !== me ? 'btn.over' : 'btn.bid', { b: bidLabel(o, G.bidLevel) });
+    const sig = LANG + opts.map(lab).join('|') + (G.dealIdx < 155 ? '|fast' : '');
     if (sig !== G.actSig) {
       a.innerHTML = '';
       opts.forEach(o => a.appendChild(btn(lab(o), () => sendAct({ t: 'bid', suit: o.suit, joker: o.joker, count: o.count }))));
-      if (G.dealIdx < 155) a.appendChild(btn('快啲發完', () => sendAct({ t: 'fast' }), 'sec'));
+      if (G.dealIdx < 155) a.appendChild(btn(t('btn.fast'), () => sendAct({ t: 'fast' }), 'sec'));
       G.actSig = sig;
     }
-    pr.innerHTML = t;
+    pr.innerHTML = txt;
     return;
   }
   G.actSig = null;
   const p = G.awaiting;
   if (p == null || p !== G.viewer) {
-    let t = '';
-    if (G.turn != null) {
-      const who = nm(G.turn);
-      t = { bidding: `等緊 ${who} 決定亮唔亮主…`, kitty: `等緊 ${who} 扣底…`, friend: `等緊 ${who} 叫朋友…`, play: `等緊 ${who} 出牌…` }[G.phase] || '';
-    }
-    pr.innerHTML = t;
+    let txt = '';
+    if (G.turn != null && ['bidding', 'kitty', 'friend', 'play'].includes(G.phase)) txt = t('wait.' + G.phase, { p: nm(G.turn) });
+    pr.innerHTML = txt;
     return;
   }
   const hand = G.players[p].hand;
   let html = '';
   switch (G.phase) {
     case 'bidding': {
-      html = `亮主：亮 <b>${levelText(G.bidLevel)}</b>（同花色張數越多越大），或者亮一對以上同款王做無主。`;
-      if (G.bid) html += ` 而家係 ${nm(G.bid.player)} 嘅 <b>${bidLabel(G.bid, G.bidLevel)}</b>。`;
+      html = t('bidT.prompt', { lv: levelText(G.bidLevel) });
+      if (G.bid) html += t('bidT.cur', { p: nm(G.bid.player), b: bidLabel(G.bid, G.bidLevel) });
       const opts = bidOptions(hand, G.bidLevel).filter(o => !G.bid || o.strength > G.bid.strength);
-      if (G.bid && G.bid.player === p) html += '（你係最大）';
-      opts.forEach(o => a.appendChild(btn('亮 ' + bidLabel(o, G.bidLevel), () => { clientWait(); sendAct({ t: 'bidTurn', suit: o.suit, joker: o.joker, count: o.count }); })));
-      a.appendChild(btn('唔亮', () => { clientWait(); sendAct({ t: 'bidTurn', count: 0 }); }, 'sec'));
+      if (G.bid && G.bid.player === p) html += t('bidT.top');
+      opts.forEach(o => a.appendChild(btn(t('btn.bid', { b: bidLabel(o, G.bidLevel) }), () => { clientWait(); sendAct({ t: 'bidTurn', suit: o.suit, joker: o.joker, count: o.count }); })));
+      a.appendChild(btn(t('btn.pass'), () => { clientWait(); sendAct({ t: 'bidTurn', count: 0 }); }, 'sec'));
       break;
     }
     case 'kitty':
-      html = `你係莊家！虛線框係底牌。揀 <b>7</b> 張扣返落底（已揀 <b>${G.sel.size}</b>/7）`;
-      a.appendChild(btn('提示', humanHint, 'sec'));
-      a.appendChild(btn('清除', () => { G.sel = new Set(); renderHand(); renderActions(); }, 'sec'));
-      a.appendChild(btn('確定扣底', humanDiscard, '', G.sel.size !== 7));
+      html = t('kitty.prompt', { n: G.sel.size });
+      a.appendChild(btn(t('btn.hint'), humanHint, 'sec'));
+      a.appendChild(btn(t('btn.clear'), () => { G.sel = new Set(); renderHand(); renderActions(); }, 'sec'));
+      a.appendChild(btn(t('btn.discard'), humanDiscard, '', G.sel.size !== 7));
       break;
     case 'friend':
-      html = '請叫朋友';
-      a.appendChild(btn('叫朋友', showFriendDialog));
+      html = t('friend.prompt');
+      a.appendChild(btn(t('btn.callFriend'), showFriendDialog));
       break;
     case 'play': {
-      if (G.trick.plays.length === 0) html = '輪到你出牌（單張、對子、三條、拖拉機、混合拖拉機，或者同門多組一齊「甩牌」）';
-      else html = `輪到你跟牌：首家出咗 <b>${G.trick.lead.n}</b> 張${suitText(G.trick.lead.suit)}（${leadDesc(G.trick.lead)}）`;
-      html += `　已揀 <b>${G.sel.size}</b> 張`;
-      a.appendChild(btn('提示', humanHint, 'sec'));
-      a.appendChild(btn('清除', () => { G.sel = new Set(); renderHand(); renderActions(); }, 'sec'));
-      a.appendChild(btn('出牌', humanPlay, '', G.sel.size === 0));
+      if (G.trick.plays.length === 0) html = t('play.lead');
+      else html = t('play.follow', { n: G.trick.lead.n, s: suitText(G.trick.lead.suit), d: leadDesc(G.trick.lead) });
+      html += t('play.sel', { n: G.sel.size });
+      a.appendChild(btn(t('btn.hint'), humanHint, 'sec'));
+      a.appendChild(btn(t('btn.clear'), () => { G.sel = new Set(); renderHand(); renderActions(); }, 'sec'));
+      a.appendChild(btn(t('btn.play'), humanPlay, '', G.sel.size === 0));
       break;
     }
   }
-  if ((G.phase === 'play' || G.phase === 'kitty') && G.autoSel) html += `<br><span class="sugg">💡 已幫你揀好建議（可以直接按「${G.phase === 'kitty' ? '確定扣底' : '出牌'}」，或者自己改）</span>`;
-  if (G.phase === 'play' && G.must.size) html += `<br><span class="err">紅框「必出」嘅牌一定要出</span>`;
-  if (G.msg) html += ` <span class="err">⚠ ${G.msg}</span>`;
+  if ((G.phase === 'play' || G.phase === 'kitty') && G.autoSel) html += `<br><span class="sugg">${t('sugg', { b: t(G.phase === 'kitty' ? 'btn.discard' : 'btn.play') })}</span>`;
+  if (G.phase === 'play' && G.must.size) html += `<br><span class="err">${t('mustTip')}</span>`;
+  if (G.msg) html += ` <span class="err">⚠ ${tx(G.msg)}</span>`;
   pr.innerHTML = html;
 }
 
 /* ================= 對話框 ================= */
-function showModal(html) { const m = $('#modal'); m.innerHTML = `<div class="dlg">${html}</div>`; m.classList.remove('hidden'); }
-function hideModal() { $('#modal').classList.add('hidden'); $('#modal').innerHTML = ''; }
+// redraw：轉語言時用嚟重畫呢個對話框
+function showModal(html, redraw) { G.modalFn = redraw || null; const m = $('#modal'); m.innerHTML = `<div class="dlg">${html}</div>`; m.classList.remove('hidden'); }
+function hideModal() { G.modalFn = null; $('#modal').classList.add('hidden'); $('#modal').innerHTML = ''; }
 
 function showHandoff(p) {
-  showModal(`<h2>輪到 ${nm(p)}</h2><p>請將電腦交俾 <b>${nm(p)}</b>，其他人唔好望住個畫面 🙈</p>
-    <div class="btnrow"><button id="mGo">我係 ${nm(p)}，開始</button></div>`);
+  showModal(`<h2>${t('ho.title', { p: nm(p) })}</h2><p>${t('ho.body', { p: nm(p) })}</p>
+    <div class="btnrow"><button id="mGo">${t('ho.go', { p: nm(p) })}</button></div>`, () => showHandoff(p));
   $('#mGo').onclick = () => { hideModal(); G.viewer = p; step(); };
 }
 
 function showFriendDialog() {
   const p = G.dealer, hand = G.players[p].hand;
   const sug = NET.mode === 'client' ? (G.friendSug || { suit: 'S', rank: 14, n: 1 }) : AI.callFriend(G, p);
-  const suitOpts = [...SUITS, 'J'].map(s => `<option value="${s}" ${s === sug.suit ? 'selected' : ''}>${s === 'J' ? '王' : SUIT_SYM[s] + ' ' + SUIT_NAME[s]}</option>`).join('');
-  showModal(`<h2>叫朋友</h2>
-    <p>邊個出咗<b>第 N 張</b>指定嘅牌，佢就係你嘅朋友（你自己出都會計數；如果係你自己出到第 N 張，就變成 1 打 4）。</p>
-    <p class="dim">💡 常用打法（唔係規則）：扣底時盡量絕一門，然後叫嗰門嘅 A，等朋友出 A、你之後可以殺嗰門。</p>
-    <div class="frow">第 <select id="fN"><option>1</option><option>2</option><option>3</option></select> 張
+  const suitOpts = [...SUITS, 'J'].map(s => `<option value="${s}" ${s === sug.suit ? 'selected' : ''}>${s === 'J' ? t('suit.J') : SUIT_SYM[s] + ' ' + t('suit.' + s)}</option>`).join('');
+  showModal(`<h2>${t('fd.title')}</h2>
+    <p>${t('fd.body')}</p>
+    <p class="dim">${t('fd.tip')}</p>
+    <div class="frow">${t('fd.nth', { sel: '<select id="fN"><option>1</option><option>2</option><option>3</option></select>' })}
       <select id="fS">${suitOpts}</select> <select id="fR"></select></div>
     <p id="fInfo" class="dim"></p>
-    <div class="btnrow"><button id="fOk">確定</button></div>`);
+    <div class="btnrow"><button id="fOk">${t('btn.ok')}</button></div>`, showFriendDialog);
   const fN = $('#fN'), fS = $('#fS'), fR = $('#fR');
   fN.value = String(sug.n);
   const fillRanks = keep => {
     const ranks = fS.value === 'J' ? [16, 15] : [14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2];
-    fR.innerHTML = ranks.map(r => `<option value="${r}">${RANK_TXT[r]}</option>`).join('');
+    fR.innerHTML = ranks.map(r => `<option value="${r}">${r > 14 ? t('jk.' + r) : RANK_TXT[r]}</option>`).join('');
     if (keep && ranks.includes(keep)) fR.value = String(keep);
     upd();
   };
@@ -780,11 +801,11 @@ function showFriendDialog() {
     const c = { suit: fS.value, rank: +fR.value };
     const have = hand.filter(x => x.suit === c.suit && x.rank === c.rank).length;
     const inKitty = G.kitty.filter(x => x.suit === c.suit && x.rank === c.rank).length;
-    let t = `你手上有 ${have} 張 ${cardName(c)}`;
-    if (inKitty) t += `，底牌有 ${inKitty} 張`;
-    if (have + inKitty >= 3) t += '。⚠ 三張都喺你度，叫呢張即係 1 打 4！';
-    else if (have >= +fN.value) t += `。⚠ 你自己有 ${have} 張，好易自己出到第 ${fN.value} 張變 1 打 4`;
-    $('#fInfo').textContent = t;
+    let txt = t('fd.have', { n: have, c: cardName(c) });
+    if (inKitty) txt += t('fd.kitty', { n: inKitty });
+    if (have + inKitty >= 3) txt += t('fd.all3');
+    else if (have >= +fN.value) txt += t('fd.risk', { n: have, m: fN.value });
+    $('#fInfo').textContent = txt;
   };
   fS.onchange = () => fillRanks(null);
   fR.onchange = upd; fN.onchange = upd;
@@ -803,12 +824,12 @@ function showLastTrick() {
     const cards = pl.cards.map(c => cardEl(c, { sm: true, trump: effSuit(c, G.ctx) === 'T' }).outerHTML).join('');
     return `<div class="ltrow ${pl.player === L.winner ? 'win' : ''}"><span class="ltn">${nm(pl.player)}${pl.player === L.winner ? ' 👑' : ''}</span><div class="ltc">${cards}</div></div>`;
   }).join('');
-  showModal(`<h2>上一輪</h2>${rows}<p>${nm(L.winner)} 贏，攞 ${L.pts} 分</p><div class="btnrow"><button id="mClose">關閉</button></div>`);
+  showModal(`<h2>${t('lt.title')}</h2>${rows}<p>${t('lt.win', { p: nm(L.winner), n: L.pts })}</p><div class="btnrow"><button id="mClose">${t('btn.close')}</button></div>`, showLastTrick);
   $('#mClose').onclick = closeInfoModal;
 }
 function showKitty() {
   const cards = sortHand(G.kitty, G.ctx).map(c => cardEl(c, { sm: true }).outerHTML).join('');
-  showModal(`<h2>底牌</h2><div class="kittyRow">${cards}</div><p>底牌分：${sumPts(G.kitty)}</p><div class="btnrow"><button id="mClose">關閉</button></div>`);
+  showModal(`<h2>${t('kt.title')}</h2><div class="kittyRow">${cards}</div><p>${t('kt.pts', { n: sumPts(G.kitty) })}</p><div class="btnrow"><button id="mClose">${t('btn.close')}</button></div>`, showKitty);
   $('#mClose').onclick = closeInfoModal;
 }
 // 關閉資訊框；如果係局尾，就返去局尾結算
@@ -820,27 +841,8 @@ function closeInfoModal() {
 }
 
 function showRules() {
-  showModal(`<h2>找朋友 · 規則</h2>
-  <ul class="rules">
-    <li><b>人數同牌</b>：5 人，3 副牌（連大細鬼共 162 張），每人 31 張，留 7 張底牌。</li>
-    <li><b>分牌</b>：5 = 5 分，10 同 K = 10 分，全副共 300 分。</li>
-    <li><b>級數</b>：每人自己記級，由 2 開始。每局打<b>莊家嘅級數</b>。</li>
-    <li><b>亮主</b>：一路發牌一路可以搶亮（同一部機多過一個真人就發完牌之後輪流亮）。亮級牌（例如打 2 就亮 2），同花色張數越多越大（1張 &lt; 2張 &lt; 3張）；兩張或以上同款王可以亮<b>無主</b>（小王對 &gt; 級牌對，大王對 &gt; 小王對，三張 &gt; 兩張）。首局亮主最大嗰個做莊。發完牌之後仲有幾秒可以反主。</li>
-    <li><b>主牌大細</b>：大王 &gt; 小王 &gt; 主花色級牌 &gt; 副花色級牌 &gt; 主花色 A, K … 2。無主時只有王同級牌係主。</li>
-    <li><b>扣底</b>：莊家攞起 7 張底牌，再扣返 7 張落底。</li>
-    <li><b>叫朋友</b>：莊家叫「第 N 張某隻牌」，邊個出到嗰張就係朋友（2 打 3）。莊家自己出到就變 1 打 4。朋友未出現之前，冇人知邊個同邊個一隊。</li>
-    <li><b>策略（唔係規則）</b>：莊家通常扣底時盡量絕一門，再叫嗰門嘅 A 做朋友，所以大家會估莊家絕咗叫朋友嗰門；但亦唔好埋太多分落底。電腦都會咁打。</li>
-    <li><b>筆記</b>：出牌期間每個座位下面有「絕門」小格，撳一下就打交叉，純粹俾你自己記邊個絕咗邊門。</li>
-    <li><b>出牌</b>：莊家先出。牌型：單張、對子、三條（三張一樣）、拖拉機（連續對子）、三連（連續三條）、<b>混合拖拉機</b>（連續嘅對子同三條，例如 99+101010、999+1010、99+101010+JJ）。同一門多組最大嘅牌可以一齊<b>甩牌</b>，但如果有人大得過其中一組，就要出返最細嗰組。</li>
-    <li><b>跟牌</b>：要跟同一門；有對要跟對、有三條要跟三條、有拖拉機要跟拖拉機、有同款混合拖拉機一定要出。冇嗰門可以墊牌或者用主牌殺（牌型要一樣先算贏）。</li>
-    <li><b>混合拖拉機點樣打贏</b>：牌型由首家定。要用對子同三條數量一樣、最大嗰級更大嘅混合拖拉機先贏，次序唔理（2+3 可以用 3+2 打）。普通拖拉機或者三連打唔贏混合拖拉機。</li>
-    <li><b>摳底</b>：最後一輪如果閒家贏，底牌分 × 2 ×（最後一輪首家最大一組嘅張數）加俾閒家。</li>
-    <li><b>升級</b>（閒家總分）：0 分 → 莊家方升 3 級；5–55 → 升 2；60–115 → 升 1；120–175 → 閒家上台；180 起每多 60 分閒家多升 1 級。1 打 4 守住升級加倍。</li>
-    <li><b>做莊</b>：莊家方守住，下一局由<b>朋友</b>做莊（1 打 4 守住就莊家繼續做）；閒家上台就由莊家下家（閒家）做莊。</li>
-    <li><b>贏</b>：第一個打過 A 嘅玩家贏成場。</li>
-    <li><b>網上玩</b>：一個人揀「網上開房」攞房間碼，其他人喺自己部機揀「加入房間」。開房嗰部機做主機，唔好閂咗個網頁。有人斷線電腦會代打，用同一個名再入就接返。</li>
-  </ul>
-  <div class="btnrow"><button id="mClose">關閉</button></div>`);
+  showModal(`<h2>${t('rules.title')}</h2>${t('rules.body')}
+  <div class="btnrow"><button id="mClose">${t('btn.close')}</button></div>`, showRules);
   $('#mClose').onclick = () => {
     if (G.phase === 'setup') showSetup();
     else if (G.phase === 'lobby') { if (NET.mode === 'host') showHostLobby(); else if (NET.seat != null) showClientLobby(); else showSetup(); }
@@ -848,7 +850,15 @@ function showRules() {
   };
 }
 
-function showSetup(tab) {
+function langSelect(id) {
+  return `<select id="${id}" class="langsel">${LANGS.map(([k, l]) => `<option value="${k}" ${k === LANG ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+}
+// 開始畫面嘅輸入（轉語言重畫時保留）
+function setupDraft() {
+  const v = id => { const e = $('#' + id); return e ? e.value : null; };
+  return { me: v('sMe'), code: v('sCode'), hum: v('sHum'), spd: v('sSpd'), names: [0, 1, 2, 3, 4].map(i => v('sN' + i)) };
+}
+function showSetup(tab, draft) {
   if (NET.mode !== 'local') netReset();
   G.token++;
   G.phase = 'setup';
@@ -858,40 +868,43 @@ function showSetup(tab) {
   const urlRoom = new URLSearchParams(location.search).get('room');
   tab = tab || (urlRoom ? 'join' : localStorage.getItem('zpy_tab') || 'local');
   localStorage.setItem('zpy_tab', tab);
-  const humans = saved ? saved.humans : 1;
-  const names = saved ? saved.names : ['玩家1', '玩家2', '玩家3', '玩家4', '玩家5'];
-  const myName = (netSaved && netSaved.name) || names[0] || '玩家';
-  const speedSel = id => `<select id="${id}"><option value="350">快</option><option value="750">中</option><option value="1300">慢</option></select>`;
-  const tabs = `<div class="tabs">${[['local', '本機玩'], ['host', '網上開房'], ['join', '加入房間']]
-    .map(([k, l]) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>`;
+  const dflt = i => t('player.n', { n: i + 1 });
+  const humans = draft && draft.hum != null ? +draft.hum : saved ? saved.humans : 1;
+  const names = [0, 1, 2, 3, 4].map(i => (draft && draft.names[i] != null ? draft.names[i] : saved && saved.names[i]) || dflt(i));
+  const myName = (draft && draft.me != null ? draft.me : (netSaved && netSaved.name) || (saved && saved.names[0])) || t('player.x');
+  const speedSel = id => `<select id="${id}"><option value="350">${t('spd.fast')}</option><option value="750">${t('spd.mid')}</option><option value="1300">${t('spd.slow')}</option></select>`;
+  const tabs = `<div class="tabs">${[['local', 'tab.local'], ['host', 'tab.host'], ['join', 'tab.join']]
+    .map(([k, l]) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${t(l)}</button>`).join('')}</div>`;
   let body = '';
   if (tab === 'local') {
-    body = `<div class="frow">真人玩家：<select id="sHum">${[0, 1, 2, 3, 4, 5].map(n => `<option value="${n}">${n === 0 ? '0（睇電腦玩）' : n + ' 人'}</option>`).join('')}</select>
-      電腦速度：${speedSel('sSpd')}</div>
+    body = `<div class="frow">${t('setup.humans')} <select id="sHum">${[0, 1, 2, 3, 4, 5].map(n => `<option value="${n}">${n === 0 ? t('setup.watch') : t('setup.nHum', { n })}</option>`).join('')}</select>
+      ${t('setup.speed')} ${speedSel('sSpd')}</div>
     <div id="sNames"></div>
-    <p class="dim">多過一個真人：輪流用同一部電腦玩，輪到邊個就會彈出提示，其他人唔好偷睇。</p>
-    <div class="btnrow"><button id="sRules" class="sec">規則</button><button id="sGo">開始遊戲</button></div>`;
+    <p class="dim">${t('setup.hotseat')}</p>
+    <div class="btnrow"><button id="sRules" class="sec">${t('btn.rules')}</button><button id="sGo">${t('btn.start')}</button></div>`;
   } else if (tab === 'host') {
-    body = `<div class="frow">你嘅名：<input id="sMe" maxlength="8" value="${esc(myName)}"></div>
-    <div class="frow">電腦速度：${speedSel('sSpd')}</div>
-    <p class="dim">開房之後會有個<b>房間碼</b>。朋友喺自己部機打開同一個網址，揀「加入房間」再輸入房間碼就得（最多 5 人，冇人嘅位由電腦玩）。你部機做主機，打緊嗰陣唔好閂咗呢個網頁。</p>
-    <div class="btnrow"><button id="sRules" class="sec">規則</button><button id="sGo">開房</button></div>`;
+    body = `<div class="frow">${t('setup.name')} <input id="sMe" maxlength="8" value="${esc(myName)}"></div>
+    <div class="frow">${t('setup.speed')} ${speedSel('sSpd')}</div>
+    <p class="dim">${t('setup.hostTip')}</p>
+    <div class="btnrow"><button id="sRules" class="sec">${t('btn.rules')}</button><button id="sGo">${t('btn.open')}</button></div>`;
   } else {
-    const code = urlRoom || (netSaved && netSaved.code) || '';
-    body = `<div class="frow">你嘅名：<input id="sMe" maxlength="8" value="${esc(myName)}"></div>
-    <div class="frow">房間碼：<input id="sCode" maxlength="4" class="codebox" value="${esc(code.toUpperCase())}" placeholder="ABCD"></div>
-    <p class="dim">問開房嗰位朋友攞 4 個字嘅房間碼。斷咗線用返同一個名再入，就會坐返原本個位。</p>
-    <div class="btnrow"><button id="sRules" class="sec">規則</button><button id="sGo">入房</button></div>`;
+    const code = draft && draft.code != null ? draft.code : urlRoom || (netSaved && netSaved.code) || '';
+    body = `<div class="frow">${t('setup.name')} <input id="sMe" maxlength="8" value="${esc(myName)}"></div>
+    <div class="frow">${t('setup.code')} <input id="sCode" maxlength="4" class="codebox" value="${esc(code.toUpperCase())}" placeholder="ABCD"></div>
+    <p class="dim">${t('setup.joinTip')}</p>
+    <div class="btnrow"><button id="sRules" class="sec">${t('btn.rules')}</button><button id="sGo">${t('btn.join')}</button></div>`;
   }
-  showModal(`<h1 class="logo">找朋友</h1><p class="dim center">五人 · 三副牌 · 七張底</p>${tabs}${body}`);
+  showModal(`<h1 class="logo">${t('app.title')}</h1><p class="dim center">${t('setup.sub')}</p>
+    <div class="frow center">🌐 ${t('setup.lang')} ${langSelect('sLang')}</div>${tabs}${body}`, () => showSetup(tab, setupDraft()));
+  $('#sLang').onchange = e => setLang(e.target.value);
   document.querySelectorAll('.tab').forEach(b => { b.onclick = () => showSetup(b.dataset.tab); });
   $('#sRules').onclick = showRules;
   const sSpd = $('#sSpd');
-  if (sSpd) sSpd.value = String(saved ? saved.speed : 750);
+  if (sSpd) sSpd.value = String(draft && draft.spd ? draft.spd : saved ? saved.speed : 750);
   const saveNet = (name, code) => localStorage.setItem('zpy_net', JSON.stringify({ name, code: code || (netSaved && netSaved.code) || '' }));
   if (tab === 'host') {
     $('#sGo').onclick = () => {
-      const me = ($('#sMe').value || '').trim().slice(0, 8) || '玩家';
+      const me = ($('#sMe').value || '').trim().slice(0, 8) || t('player.x');
       saveNet(me);
       hostOpen(me, +sSpd.value);
     };
@@ -899,9 +912,9 @@ function showSetup(tab) {
   }
   if (tab === 'join') {
     const go = () => {
-      const me = ($('#sMe').value || '').trim().slice(0, 8) || '玩家';
+      const me = ($('#sMe').value || '').trim().slice(0, 8) || t('player.x');
       const code = ($('#sCode').value || '').trim().toUpperCase();
-      if (code.length !== 4) { toast('請輸入 4 個字嘅房間碼'); return; }
+      if (code.length !== 4) { toast(t('toast.code4')); return; }
       saveNet(me, code);
       clientJoin(me, code);
     };
@@ -914,27 +927,81 @@ function showSetup(tab) {
   const draw = () => {
     const h = +sHum.value;
     $('#sNames').innerHTML = [0, 1, 2, 3, 4].map(i => i < h
-      ? `<div class="frow">👤 座位 ${i + 1}：<input id="sN${i}" maxlength="8" value="${esc(names[i] || '玩家' + (i + 1))}"></div>`
-      : `<div class="frow dim">🤖 座位 ${i + 1}：${AI_NAMES[i]}</div>`).join('');
+      ? `<div class="frow">👤 ${t('setup.seat', { n: i + 1 })} <input id="sN${i}" maxlength="8" value="${esc(names[i])}"></div>`
+      : `<div class="frow dim">🤖 ${t('setup.seat', { n: i + 1 })} ${esc(t('ai.' + i))}</div>`).join('');
   };
-  sHum.onchange = draw; draw();
+  sHum.onchange = () => { [0, 1, 2, 3, 4].forEach(i => { const e = $('#sN' + i); if (e) names[i] = e.value; }); draw(); };
+  draw();
   $('#sGo').onclick = () => {
     const h = +sHum.value;
-    const nms = [0, 1, 2, 3, 4].map(i => (i < h ? (($(`#sN${i}`).value || '').trim() || '玩家' + (i + 1)) : AI_NAMES[i]));
-    const keep = [0, 1, 2, 3, 4].map(i => (i < h ? nms[i] : (names[i] || '玩家' + (i + 1))));
+    const nms = [0, 1, 2, 3, 4].map(i => (i < h ? (($(`#sN${i}`).value || '').trim() || dflt(i)) : null));
+    const keep = [0, 1, 2, 3, 4].map(i => (i < h ? nms[i] : names[i]));
     localStorage.setItem('zpy_cfg', JSON.stringify({ humans: h, names: keep, speed: +sSpd.value }));
-    newMatch({ speed: +sSpd.value, players: nms.map((n, i) => ({ name: n, human: i < h })) });
+    newMatch({ speed: +sSpd.value, players: nms.map((n, i) => (i < h ? { name: n, human: true } : { name: '', ai: i, human: false })) });
   };
+}
+
+/* ================= 本局出過的牌 ================= */
+function showPlayed() {
+  if (!(G.phase === 'play' || G.phase === 'handEnd')) return;
+  const ctx = G.ctx;
+  const tricks = (G.tricks || []).map((tr, i) => ({ ...tr, no: i + 1 }));
+  if (G.phase === 'play' && G.trick.plays.length) tricks.push({ plays: G.trick.plays, winner: null, pts: 0, no: tricks.length + 1, cur: true });
+  const cnt = new Map();
+  tricks.forEach(tr => tr.plays.forEach(pl => pl.cards.forEach(c => { const k = cardKey(c); cnt.set(k, (cnt.get(k) || 0) + 1); })));
+  const cell = c => {
+    const n = cnt.get(cardKey(c)) || 0;
+    return `<td class="pc n${n}${effSuit(c, ctx) === 'T' ? ' tr' : ''}">${n || '·'}</td>`;
+  };
+  const ranks = [14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2];
+  let grid = `<table class="pgrid"><tr><th></th>${ranks.map(r => `<th>${RANK_TXT[r]}</th>`).join('')}</tr>`;
+  for (const s of SUITS) grid += `<tr><th class="${'HD'.includes(s) ? 'r' : 'b'}">${SUIT_SYM[s]}</th>${ranks.map(r => cell({ suit: s, rank: r })).join('')}</tr>`;
+  grid += '</table>';
+  const jk = [16, 15].map(r => { const c = { suit: 'J', rank: r }; return `<span class="pjk">${cardHTML(c)} <b>${cnt.get(cardKey(c)) || 0}</b>/3</span>`; }).join('');
+  const list = tricks.slice().reverse().map(tr => {
+    const head = `<b>${t('pl.trickN', { n: tr.no })}</b> ${tr.cur ? `<span class="dim">${t('pl.current')}</span>` : tr.pts ? `<span class="win">${t('pl.pts', { n: tr.pts })}</span>` : ''}`;
+    const plays = tr.plays.map(pl => `<div class="pp${pl.player === tr.winner ? ' win' : ''}"><span class="ppn">${nm(pl.player)}${pl.player === tr.winner ? ' 👑' : ''}</span> ${cardsHTML(pl.cards)}</div>`).join('');
+    return `<div class="ptrick"><div class="pth">${head}</div>${plays}</div>`;
+  }).join('');
+  showModal(`<h2>${t('pl.title')}</h2>
+    <p class="dim">${t('pl.grid')}</p>${grid}<div class="pjks">${jk}</div>
+    <h3>${t('pl.tricks')}</h3>${list || `<p class="dim">${t('pl.none')}</p>`}
+    <div class="btnrow"><button id="mClose">${t('btn.close')}</button></div>`, showPlayed);
+  $('#mClose').onclick = closeInfoModal;
+}
+
+/* ================= 語言 ================= */
+function applyStatic() {
+  document.documentElement.lang = t('html.lang');
+  document.title = t('doc.title');
+  $('#appTitle').textContent = t('app.title');
+  for (const [id, k] of [['btnLast', 'btn.last'], ['btnPlayed', 'btn.played'], ['btnKitty', 'btn.kitty'], ['btnRules', 'btn.rules'], ['btnNew', 'btn.new']]) $('#' + id).textContent = t(k);
+  $('#btnHint').textContent = t('hint.' + (G.hintMode || 'auto'));
+  document.documentElement.style.setProperty('--must-label', JSON.stringify(t('card.must')));
+  const ls = $('#langSel'); if (ls) ls.value = LANG;
+}
+function setLang(l) {
+  if (!LANGS.some(x => x[0] === l) || l === LANG) return;
+  LANG = l;
+  try { localStorage.setItem('zpy_lang', l); } catch (e) { /* */ }
+  applyStatic();
+  renderLog();
+  if (G.players.length && G.phase !== 'setup' && G.phase !== 'lobby') { G.actSig = null; render(); }
+  if (G.modalFn && !$('#modal').classList.contains('hidden')) G.modalFn();
 }
 
 /* ================= 啟動 ================= */
 window.addEventListener('load', () => {
   $('#btnLast').onclick = showLastTrick;
+  $('#btnPlayed').onclick = showPlayed;
   $('#btnKitty').onclick = showKitty;
   $('#btnRules').onclick = showRules;
   G.hintMode = localStorage.getItem('zpy_hint') || 'auto';
-  $('#btnHint').textContent = HINT_LABEL[G.hintMode];
   $('#btnHint').onclick = () => setHintMode({ auto: 'must', must: 'off', off: 'auto' }[G.hintMode]);
+  const ls = $('#langSel');
+  ls.innerHTML = LANGS.map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
+  ls.onchange = () => setLang(ls.value);
+  applyStatic();
   $('#table').addEventListener('click', e => {
     const b = e.target.closest('.nb');
     if (!b) return;
@@ -943,7 +1010,7 @@ window.addEventListener('load', () => {
     renderTable();
   });
   $('#btnNew').onclick = () => {
-    const q = NET.mode === 'host' ? '確定要散房？（其他人會斷線）' : NET.mode === 'client' ? '確定要離開房間？' : '確定要開過新遊戲？';
+    const q = t(NET.mode === 'host' ? 'cf.host' : NET.mode === 'client' ? 'cf.client' : 'cf.new');
     if (G.phase === 'setup' || confirm(q)) showSetup();
   };
   window.addEventListener('resize', () => { if (G.players.length) renderHand(); });

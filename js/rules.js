@@ -5,11 +5,10 @@
 
 const SUITS = ['S', 'H', 'C', 'D'];
 const SUIT_SYM = { S: '♠', H: '♥', C: '♣', D: '♦', J: '王' };
-const SUIT_NAME = { S: '葵扇', H: '紅心', C: '梅花', D: '階磚', T: '主牌', J: '王' };
 const SUIT_ORDER = { S: 0, H: 1, C: 2, D: 3, J: 4, T: 9 };
 const RANK_TXT = {
   2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 8: '8', 9: '9', 10: '10',
-  11: 'J', 12: 'Q', 13: 'K', 14: 'A', 15: '小王', 16: '大王'
+  11: 'J', 12: 'Q', 13: 'K', 14: 'A'
 };
 
 // 所有唔同嘅牌（54 種）
@@ -21,9 +20,10 @@ function cardKey(c) { return c.suit + c.rank; }
 function cardPoints(c) { return c.rank === 5 ? 5 : (c.rank === 10 || c.rank === 13) ? 10 : 0; }
 function sumPts(cs) { let s = 0; for (const c of cs) s += cardPoints(c); return s; }
 function isRed(c) { return c.suit === 'H' || c.suit === 'D' || (c.suit === 'J' && c.rank === 16); }
-function cardName(c) { return c.suit === 'J' ? RANK_TXT[c.rank] : SUIT_SYM[c.suit] + RANK_TXT[c.rank]; }
-function suitText(s) { return s === 'T' ? '主牌' : SUIT_SYM[s] + SUIT_NAME[s]; }
-function levelText(l) { return l > 14 ? '過A' : RANK_TXT[l]; }
+function cardName(c) { return c.suit === 'J' ? t('jk.' + c.rank) : SUIT_SYM[c.suit] + RANK_TXT[c.rank]; }
+// 花色名：中文緊貼符號，其他語言加空格
+function suitText(s) { if (s === 'T') return t('suit.T'); const n = t('suit.' + s); return SUIT_SYM[s] + (/^[一-鿿]/.test(n) ? '' : ' ') + n; }
+function levelText(l) { return l > 14 ? t('lv.over') : RANK_TXT[l]; }
 
 function makeDecks(n) {
   const out = []; let id = 0;
@@ -194,9 +194,9 @@ function decompose(cards, ctx) {
   return comps;
 }
 function compName(comp) {
-  if (comp.mix) return `混合拖拉機（${comp.pat.join('+')}）`;
-  if (comp.len >= 2) return comp.u === 3 ? `三連（${comp.len}組）` : `拖拉機（${comp.len}對）`;
-  return comp.u === 3 ? '三條' : comp.u === 2 ? '對子' : '單張';
+  if (comp.mix) return t('c.mix', { p: comp.pat.join('+') });
+  if (comp.len >= 2) return comp.u === 3 ? t('c.tri3', { n: comp.len }) : t('c.trac', { n: comp.len });
+  return t(comp.u === 3 ? 'c.triple' : comp.u === 2 ? 'c.pair' : 'c.single');
 }
 // 首家出牌分析；唔同門就返回 null
 function analyzePlay(cards, ctx) {
@@ -207,7 +207,7 @@ function analyzePlay(cards, ctx) {
 }
 function leadDesc(lead) {
   if (lead.comps.length === 1) return compName(lead.comps[0]);
-  return '甩牌（' + lead.comps.map(compName).join('＋') + '）';
+  return t('c.throw', { x: lead.comps.map(compName).join(t('c.plus')) });
 }
 
 /* ---------- 跟牌規則 ----------
@@ -235,21 +235,21 @@ function lexLess(a, b) {
   for (let i = 0; i < a.length; i++) { if (a[i] !== b[i]) return a[i] < b[i]; }
   return false;
 }
-// 合法返回 null，否則返回錯誤訊息
+// 合法返回 null，否則返回錯誤訊息 {k, a}（用 tx() 顯示）
 function validateFollow(hand, cards, lead, ctx) {
-  if (cards.length !== lead.n) return `要出 ${lead.n} 張牌（而家揀咗 ${cards.length} 張）`;
+  if (cards.length !== lead.n) return { k: 'e.count', a: { n: lead.n, m: cards.length } };
   const H = hand.filter(c => effSuit(c, ctx) === lead.suit);
   const inP = cards.filter(c => effSuit(c, ctx) === lead.suit);
   if (H.length <= lead.n) {
-    if (inP.length !== H.length) return `你仲有 ${H.length} 張${suitText(lead.suit)}，要全部跟出`;
+    if (inP.length !== H.length) return { k: 'e.all', a: { n: H.length, s: { s: lead.suit } } };
     return null;
   }
-  if (inP.length !== lead.n) return `你有${suitText(lead.suit)}，一定要跟${suitText(lead.suit)}`;
+  if (inP.length !== lead.n) return { k: 'e.suit', a: { s: { s: lead.suit } } };
   const need = structScore(H, lead, ctx), got = structScore(cards, lead, ctx);
   if (lexLess(got, need)) {
-    if (got[0] < need[0]) return lead.comps.some(c => c.mix) ? '你有同款嘅混合拖拉機，一定要出' : '你有拖拉機／三連，要跟返拖拉機';
-    if (got[1] < need[1]) return '你有三條，要跟三條';
-    return '你有對子，要跟對子';
+    if (got[0] < need[0]) return { k: lead.comps.some(c => c.mix) ? 'e.mix' : 'e.tractor' };
+    if (got[1] < need[1]) return { k: 'e.triple' };
+    return { k: 'e.pair' };
   }
   return null;
 }
@@ -310,7 +310,7 @@ function bidOptions(hand, level) {
 }
 function bidLabel(o, level) {
   if (o.suit) return `${SUIT_SYM[o.suit]}${RANK_TXT[level]} ×${o.count}`;
-  return `無主（${RANK_TXT[o.joker]} ×${o.count}）`;
+  return t('bid.nt', { j: t('jk.' + o.joker), n: o.count });
 }
 function bidCards(o, level) {
   const out = [];
