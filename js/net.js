@@ -9,7 +9,7 @@ const NET = {
   peer: null, code: null, name: '',
   // 主機
   seatConn: [null, null, null, null, null], lobbyNames: [null, null, null, null, null],
-  started: false, speed: 750, lastSeen: new Map(), queued: false,
+  started: false, speed: 750, lastSeen: new Map(), queued: false, hostSeat: 0,
   // 客人
   hostConn: null, seat: null, hostSeen: 0, lost: false, inGame: false, welcomeTimer: null
 };
@@ -43,7 +43,7 @@ function netReset() {
   clearTimeout(NET.welcomeTimer);
   Object.assign(NET, {
     mode: 'local', peer: null, code: null, seatConn: [null, null, null, null, null],
-    lobbyNames: [null, null, null, null, null], started: false, lastSeen: new Map(), queued: false,
+    lobbyNames: [null, null, null, null, null], started: false, lastSeen: new Map(), queued: false, hostSeat: 0,
     hostConn: null, seat: null, hostSeen: 0, inGame: false
   });
 }
@@ -121,9 +121,10 @@ function hostHello(conn, d) {
   }
   // 遊戲進行中：先搵返同名嘅位（斷線重入），再搵斷咗線嘅位，再頂替電腦
   const P = G.players;
-  let s = P.findIndex((pl, i) => i > 0 && (pl.away || pl.remote) && pl.name === name);
-  if (s < 0) s = P.findIndex((pl, i) => i > 0 && pl.away);
-  if (s < 0) s = P.findIndex((pl, i) => i > 0 && !pl.human);
+  const H = NET.hostSeat;
+  let s = P.findIndex((pl, i) => i !== H && (pl.away || pl.remote) && pl.name === name);
+  if (s < 0) s = P.findIndex((pl, i) => i !== H && pl.away);
+  if (s < 0) s = P.findIndex((pl, i) => i !== H && !pl.human);
   if (s < 0) { netSend(conn, { t: 'reject', text: '遊戲已經開始，而且 5 個位都有真人' }); setTimeout(() => conn.close(), 800); return; }
   const old = NET.seatConn[s];
   if (old && old !== conn) { NET.seatConn[s] = null; try { old.close(); } catch (e) { /* */ } }
@@ -166,7 +167,7 @@ function seatListHTML(names, mySeat) {
     const n = names[i];
     const who = n ? `👤 ${esc(n)}${i === 0 ? '（主機）' : ''}${i === mySeat ? ' <b class="win">← 你</b>' : ''}`
       : `<span class="dim">🤖 ${AI_NAMES[i]}（空位，等緊人入…）</span>`;
-    return `<div class="frow seatrow">座位 ${i + 1}：${who}</div>`;
+    return `<div class="frow seatrow">${i + 1}. ${who}</div>`;
   }).join('');
 }
 
@@ -178,7 +179,7 @@ function showHostLobby() {
     <p>房間碼：<span class="roomcode">${NET.code}</span></p>
     ${link ? `<div class="frow">叫朋友打開：<input id="hLink" class="linkbox" readonly value="${esc(link)}"><button id="hCopy" class="sec">複製</button></div>`
       : '<p class="err">⚠ 而家係用檔案（file://）開，朋友入唔到。要放上網（例如 GitHub Pages）先得。</p>'}
-    <p class="dim">朋友打開同一個網址 → 揀「加入房間」→ 輸入房間碼。冇人坐嘅位由電腦玩；遊戲開始之後都可以入嚟頂替電腦。</p>
+    <p class="dim">朋友打開同一個網址 → 揀「加入房間」→ 輸入房間碼。冇人坐嘅位由電腦玩；遊戲開始之後都可以入嚟頂替電腦。開始嗰陣會<b>隨機分座位</b>。</p>
     ${seatListHTML(NET.lobbyNames, 0)}
     <div class="frow">電腦速度：<select id="hSpd"><option value="350">快</option><option value="750">中</option><option value="1300">慢</option></select></div>
     <div class="btnrow"><button id="hClose" class="sec">散房</button><button id="hGo">開始遊戲（${n} 個真人）</button></div>`);
@@ -193,11 +194,23 @@ function showHostLobby() {
   $('#hGo').onclick = hostStart;
 }
 
+// 開始：真人隨機分配座位（唔會因為入房次序而永遠坐喺邊個嘅下家）
 function hostStart() {
   NET.started = true;
-  const players = [0, 1, 2, 3, 4].map(i => (i === 0 ? { name: NET.name, human: true }
-    : NET.seatConn[i] ? { name: NET.lobbyNames[i], human: true, remote: true } : { name: AI_NAMES[i], human: false }));
+  const people = [{ name: NET.name, conn: null }];
+  for (let i = 1; i < 5; i++) if (NET.seatConn[i]) people.push({ name: NET.lobbyNames[i], conn: NET.seatConn[i] });
+  const seats = shuffle([0, 1, 2, 3, 4]);
+  const players = [0, 1, 2, 3, 4].map(i => ({ name: AI_NAMES[i], human: false }));
+  const conns = [null, null, null, null, null];
+  people.forEach((pp, k) => {
+    const s = seats[k];
+    players[s] = pp.conn ? { name: pp.name, human: true, remote: true } : { name: pp.name, human: true };
+    if (pp.conn) conns[s] = pp.conn; else NET.hostSeat = s;
+  });
+  NET.seatConn = conns;
+  NET.seatConn.forEach((c, s) => c && netSend(c, { t: 'welcome', seat: s, code: NET.code }));
   newMatch({ speed: NET.speed, players });
+  log(`座位隨機編排：${players.map((pl, i) => `${i + 1}. ${esc(pl.name)}`).join('　')}`);
 }
 
 // 狀態有變就喺同一輪事件完咗之後一次過send俾每個客人（佢自己嗰份）
@@ -257,6 +270,7 @@ function clientRecv(d) {
     case 'err': G.msg = d.text; renderActions(); break;
     case 'state':
       if (!NET.inGame) { NET.inGame = true; hideModal(); }
+      NET.seat = d.v.seat;
       applyView(d.v);
       break;
     case 'reject': netFail(d.text); break;
@@ -278,7 +292,7 @@ function showClientLobby() {
   G.phase = 'lobby';
   showModal(`<h2>房間 ${esc(NET.code)}</h2>
     ${seatListHTML(NET.lobbyNames, NET.seat)}
-    <p class="dim">等緊主機開始遊戲…</p>
+    <p class="dim">等緊主機開始遊戲…（開始嗰陣會隨機分座位）</p>
     <div class="btnrow"><button id="nBack" class="sec">離開</button></div>`);
   $('#nBack').onclick = () => showSetup('join');
 }

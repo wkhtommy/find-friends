@@ -120,24 +120,81 @@ function takeRun(run, u) {
   for (const g of run) out.push(...g.cards.splice(0, u));
   return out;
 }
+// 一組牌嘅張數
+function compSize(c) { return c.mix ? c.n2 * 2 + c.n3 * 3 : c.u * c.len; }
 function compCmp(a, b) {
-  return (b.u * b.len - a.u * a.len) || (b.u - a.u) || (b.top - a.top);
+  return (compSize(b) - compSize(a)) || (b.u - a.u) || (b.top - a.top);
 }
-// 將一手同門牌拆做：三連 > 三條 > 拖拉機 > 對子 > 單張
+/* 混合拖拉機：連續 len 格、每格對子或者三條，總共 n3 格係三條（對同三條次序唔理）。
+ * 例如 99+101010（2+3）同 JJJ+QQ（3+2）係同一種牌型。 */
+function findMix(groups, n3, len, prefer = 'high', minTop = -Infinity) {
+  const by2 = idxMap(groups, 2);
+  let best = null;
+  for (const top of by2.keys()) {
+    if (top <= minTop) continue;
+    let ok = true, threes = 0;
+    for (let k = 0; k < len; k++) {
+      const gs = by2.get(top - k);
+      if (!gs) { ok = false; break; }
+      if (gs.some(g => g.cards.length >= 3)) threes++;
+    }
+    if (!ok || threes < n3) continue;
+    if (!best || (prefer === 'high' ? top > best.top : top < best.top)) best = { top };
+  }
+  if (!best) return null;
+  const run = [], us = [];
+  let need3 = n3;
+  for (let k = len - 1; k >= 0; k--) {
+    const gs = by2.get(best.top - k), g3 = gs.find(g => g.cards.length >= 3);
+    if (need3 > 0 && g3) { run.push(g3); us.push(3); need3--; }
+    else { run.push(gs.find(g => g.cards.length === 2) || gs[0]); us.push(2); }
+  }
+  return { top: best.top, run, us };
+}
+// 喺 groups 入面搵一組同 comp 一樣牌型嘅牌（最大／最細，大過 minTop）
+function findComp(groups, comp, prefer = 'high', minTop = -Infinity) {
+  if (comp.mix) return findMix(groups, comp.n3, comp.len, prefer, minTop);
+  const r = findRun(groups, comp.u, comp.len, prefer, minTop);
+  return r && { top: r.top, run: r.run, us: r.run.map(() => comp.u) };
+}
+function takeComp(r) {
+  const out = [];
+  r.run.forEach((g, i) => out.push(...g.cards.splice(0, r.us[i])));
+  return out;
+}
+// 將一手同門牌拆做：連續牌（三連／拖拉機／混合拖拉機，越長越好）> 三條 > 對子 > 單張
 function decompose(cards, ctx) {
   const groups = groupCards(cards, ctx);
   const comps = [];
   const push = (u, run) => comps.push({ u, len: run.length, top: run[run.length - 1].idx, cards: takeRun(run, u) });
-  let r;
-  while ((r = longestRun(groups, 3))) push(3, r.run);
+  for (;;) {
+    // 最長嘅一段連續、每格至少兩張
+    const by2 = idxMap(groups, 2);
+    const idxs = [...by2.keys()].sort((a, b) => a - b);
+    let best = null, start = 0;
+    for (let i = 0; i < idxs.length; i++) {
+      if (i > 0 && idxs[i] !== idxs[i - 1] + 1) start = i;
+      if (i - start + 1 >= 2 && (!best || i - start + 1 >= best.len)) best = { len: i - start + 1, from: start, to: i };
+    }
+    if (!best) break;
+    const run = [], us = [];
+    for (let i = best.from; i <= best.to; i++) {
+      const g = by2.get(idxs[i]).reduce((a, b) => (b.cards.length > a.cards.length ? b : a));
+      run.push(g); us.push(g.cards.length >= 3 ? 3 : 2);
+    }
+    const n3 = us.filter(u => u === 3).length;
+    if (n3 === 0 || n3 === us.length) { push(us[0], run); continue; }
+    const top = run[run.length - 1].idx;
+    comps.push({ u: 2, mix: true, len: run.length, n3, n2: run.length - n3, pat: us, top, cards: takeComp({ run, us }) });
+  }
   for (const g of groups) while (g.cards.length >= 3) push(3, [g]);
-  while ((r = longestRun(groups, 2))) push(2, r.run);
   for (const g of groups) while (g.cards.length >= 2) push(2, [g]);
   for (const g of groups) while (g.cards.length >= 1) push(1, [g]);
   comps.sort(compCmp);
   return comps;
 }
 function compName(comp) {
+  if (comp.mix) return `混合拖拉機（${comp.pat.join('+')}）`;
   if (comp.len >= 2) return comp.u === 3 ? `三連（${comp.len}組）` : `拖拉機（${comp.len}對）`;
   return comp.u === 3 ? '三條' : comp.u === 2 ? '對子' : '單張';
 }
@@ -154,17 +211,18 @@ function leadDesc(lead) {
 }
 
 /* ---------- 跟牌規則 ----------
- * 牌型分數 [拖拉機數, 三條數, 對子數]，跟牌一定要做到手上可以做到嘅最好。
+ * 牌型分數 [連續牌型數（拖拉機／三連／混合拖拉機）, 三條數, 對子數]，跟牌一定要做到手上可以做到嘅最好。
  */
 function structScore(cards, lead, ctx) {
   const groups = groupCards(cards, ctx);
   let tr = 0, need3 = 0, need2 = 0;
   for (const comp of lead.comps) {
     if (comp.len >= 2) {
-      const r = findRun(groups, comp.u, comp.len, 'high');
-      if (r) { tr++; takeRun(r.run, comp.u); continue; }
+      const r = findComp(groups, comp, 'high');
+      if (r) { tr++; takeComp(r); continue; }
     }
-    if (comp.u === 3) need3 += comp.len; else if (comp.u === 2) need2 += comp.len;
+    if (comp.mix) { need3 += comp.n3; need2 += comp.n2; }
+    else if (comp.u === 3) need3 += comp.len; else if (comp.u === 2) need2 += comp.len;
   }
   let m3 = 0;
   for (const g of groups) { if (m3 >= need3) break; if (g.cards.length >= 3) { g.cards.splice(0, 3); m3++; } }
@@ -189,7 +247,7 @@ function validateFollow(hand, cards, lead, ctx) {
   if (inP.length !== lead.n) return `你有${suitText(lead.suit)}，一定要跟${suitText(lead.suit)}`;
   const need = structScore(H, lead, ctx), got = structScore(cards, lead, ctx);
   if (lexLess(got, need)) {
-    if (got[0] < need[0]) return '你有拖拉機／三連，要跟返拖拉機';
+    if (got[0] < need[0]) return lead.comps.some(c => c.mix) ? '你有同款嘅混合拖拉機，一定要出' : '你有拖拉機／三連，要跟返拖拉機';
     if (got[1] < need[1]) return '你有三條，要跟三條';
     return '你有對子，要跟對子';
   }
@@ -205,9 +263,9 @@ function matchValue(cards, lead, ctx) {
   const groups = groupCards(cards, ctx);
   let primary = null;
   for (const comp of lead.comps) {
-    const r = findRun(groups, comp.u, comp.len, 'high');
+    const r = findComp(groups, comp, 'high');
     if (!r) return null;
-    takeRun(r.run, comp.u);
+    takeComp(r);
     if (primary === null) primary = r.top;
   }
   return (s === 'T' ? 1000 : 0) + primary;
@@ -229,11 +287,11 @@ function checkThrow(info, leader, players, ctx) {
     for (let q = 0; q < players.length; q++) {
       if (q === leader) continue;
       const groups = groupCards(players[q].hand.filter(c => effSuit(c, ctx) === info.suit), ctx);
-      if (findRun(groups, comp.u, comp.len, 'high', comp.top)) { fails.push(comp); break; }
+      if (findComp(groups, comp, 'high', comp.top)) { fails.push(comp); break; }
     }
   }
   if (!fails.length) return null;
-  fails.sort((a, b) => (a.u * a.len - b.u * b.len) || (a.top - b.top));
+  fails.sort((a, b) => (compSize(a) - compSize(b)) || (a.top - b.top));
   return fails[0].cards;
 }
 

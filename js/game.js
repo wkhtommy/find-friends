@@ -44,7 +44,7 @@ function newMatch(cfg) {
   G.players = cfg.players.map(pl => ({ name: pl.name, human: pl.human, remote: !!pl.remote, away: !!pl.away, level: 2, hand: [], points: 0 }));
   G.humanCount = G.players.filter(p => p.human).length;
   G.hotseat = NET.mode === 'local' && G.humanCount > 1;   // 多人輪流用同一部機
-  G.viewer = NET.mode === 'host' ? 0 : Math.max(0, G.players.findIndex(p => p.human));
+  G.viewer = NET.mode === 'host' ? NET.hostSeat : Math.max(0, G.players.findIndex(p => p.human));
   G.dealer = null; G.handNo = 0; G.log = []; G.matchOver = false; G.stepSeq = 0; $('#log').innerHTML = '';
   if (NET.mode === 'host') netBroadcast({ t: 'logAll', list: [] });
   hideModal();
@@ -312,7 +312,7 @@ function endHand(lastW) {
   let bonus = 0, mult = 0;
   const lastByDef = !team.includes(lastW);
   if (lastByDef) {
-    mult = 2 * Math.max(...G.lastTrick.lead.comps.map(c => c.u * c.len));
+    mult = 2 * Math.max(...G.lastTrick.lead.comps.map(compSize));
     bonus = kPts * mult;
   }
   const total = defPts + bonus;
@@ -732,7 +732,7 @@ function renderActions() {
       a.appendChild(btn('叫朋友', showFriendDialog));
       break;
     case 'play': {
-      if (G.trick.plays.length === 0) html = '輪到你出牌（單張、對子、三條、拖拉機，或者同門多組一齊「甩牌」）';
+      if (G.trick.plays.length === 0) html = '輪到你出牌（單張、對子、三條、拖拉機、混合拖拉機，或者同門多組一齊「甩牌」）';
       else html = `輪到你跟牌：首家出咗 <b>${G.trick.lead.n}</b> 張${suitText(G.trick.lead.suit)}（${leadDesc(G.trick.lead)}）`;
       html += `　已揀 <b>${G.sel.size}</b> 張`;
       a.appendChild(btn('提示', humanHint, 'sec'));
@@ -831,8 +831,9 @@ function showRules() {
     <li><b>叫朋友</b>：莊家叫「第 N 張某隻牌」，邊個出到嗰張就係朋友（2 打 3）。莊家自己出到就變 1 打 4。朋友未出現之前，冇人知邊個同邊個一隊。</li>
     <li><b>策略（唔係規則）</b>：莊家通常扣底時盡量絕一門，再叫嗰門嘅 A 做朋友，所以大家會估莊家絕咗叫朋友嗰門；但亦唔好埋太多分落底。電腦都會咁打。</li>
     <li><b>筆記</b>：出牌期間每個座位下面有「絕門」小格，撳一下就打交叉，純粹俾你自己記邊個絕咗邊門。</li>
-    <li><b>出牌</b>：莊家先出。牌型：單張、對子、三條（三張一樣）、拖拉機（連續對子）、三連（連續三條）。同一門多組最大嘅牌可以一齊<b>甩牌</b>，但如果有人大得過其中一組，就要出返最細嗰組。</li>
-    <li><b>跟牌</b>：要跟同一門；有對要跟對、有三條要跟三條、有拖拉機要跟拖拉機。冇嗰門可以墊牌或者用主牌殺（牌型要一樣先算贏）。</li>
+    <li><b>出牌</b>：莊家先出。牌型：單張、對子、三條（三張一樣）、拖拉機（連續對子）、三連（連續三條）、<b>混合拖拉機</b>（連續嘅對子同三條，例如 99+101010、999+1010、99+101010+JJ）。同一門多組最大嘅牌可以一齊<b>甩牌</b>，但如果有人大得過其中一組，就要出返最細嗰組。</li>
+    <li><b>跟牌</b>：要跟同一門；有對要跟對、有三條要跟三條、有拖拉機要跟拖拉機、有同款混合拖拉機一定要出。冇嗰門可以墊牌或者用主牌殺（牌型要一樣先算贏）。</li>
+    <li><b>混合拖拉機點樣打贏</b>：牌型由首家定。要用對子同三條數量一樣、最大嗰級更大嘅混合拖拉機先贏，次序唔理（2+3 可以用 3+2 打）。普通拖拉機或者三連打唔贏混合拖拉機。</li>
     <li><b>摳底</b>：最後一輪如果閒家贏，底牌分 × 2 ×（最後一輪首家最大一組嘅張數）加俾閒家。</li>
     <li><b>升級</b>（閒家總分）：0 分 → 莊家方升 3 級；5–55 → 升 2；60–115 → 升 1；120–175 → 閒家上台；180 起每多 60 分閒家多升 1 級。1 打 4 守住升級加倍。</li>
     <li><b>做莊</b>：莊家方守住，下一局由<b>朋友</b>做莊（1 打 4 守住就莊家繼續做）；閒家上台就由莊家下家（閒家）做莊。</li>

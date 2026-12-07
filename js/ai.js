@@ -23,6 +23,29 @@ const AI = (() => {
     }
     return true;
   }
+  // 混合拖拉機：其他人（合埋計）仲有冇可能湊到一條同款而更大嘅
+  function mixBeatable(G, p, comp, suit, top) {
+    const ctx = G.ctx, best = new Map();
+    for (const k of ALL_IDS) {
+      if (effSuit(k, ctx) !== suit) continue;
+      const i = cardIdx(k, ctx), n = unseen(G, p, cardKey(k));
+      best.set(i, Math.max(best.get(i) || 0, n));
+    }
+    for (const t of best.keys()) {
+      if (t <= top) continue;
+      let ok = true, threes = 0;
+      for (let k = 0; k < comp.len; k++) {
+        const n = best.get(t - k) || 0;
+        if (n < 2) { ok = false; break; }
+        if (n >= 3) threes++;
+      }
+      if (ok && threes >= comp.n3) return true;
+    }
+    return false;
+  }
+  function isTopComp(G, p, comp, suit) {
+    return comp.mix ? !mixBeatable(G, p, comp, suit, comp.top) : isTop(G, p, comp.u, comp.top, suit);
+  }
   function isFriendCard(G, c) { const f = G.friend.card; return !!f && c.suit === f.suit && c.rank === f.rank; }
   // 叫「第 N 張」通常代表莊家自己有 N-1 張；估計莊家仲未出嘅張數
   function dealerCopiesLeft(G) {
@@ -241,10 +264,11 @@ const AI = (() => {
     const dir = mode === 'high' ? 'high' : 'low';
     for (const comp of lead.comps) {
       if (comp.len >= 2) {
-        const r = findRun(groups, comp.u, comp.len, dir);
-        if (r) { out.push(...takeRun(r.run, comp.u)); continue; }
+        const r = findComp(groups, comp, dir);
+        if (r) { out.push(...takeComp(r)); continue; }
       }
-      if (comp.u === 3) need3 += comp.len; else if (comp.u === 2) need2 += comp.len;
+      if (comp.mix) { need3 += comp.n3; need2 += comp.n2; }
+      else if (comp.u === 3) need3 += comp.len; else if (comp.u === 2) need2 += comp.len;
     }
     const gkey = g => {
       const pts = g.cards.length ? cardPoints(g.cards[0]) : 0;
@@ -311,6 +335,11 @@ const AI = (() => {
   }
 
   /* ---------- 出牌（首家） ---------- */
+  // 一對／三張大鬼（或者細鬼）：好多時拆開一張張打，留返其他做後手
+  function splitJokers(cards) {
+    if (cards.length >= 2 && cards.every(c => c.suit === 'J' && c.rank === cards[0].rank) && Math.random() < 0.55) return [cards[0]];
+    return cards;
+  }
   function lead(G, p) {
     const ctx = G.ctx, hand = G.players[p].hand;
     const fc = hand.find(c => isFriendCard(G, c));
@@ -324,18 +353,27 @@ const AI = (() => {
     const opps = [0, 1, 2, 3, 4].filter(q => q !== p && relation(G, p, q) !== 1);
     const avoidF = (candidate(G, p) || canReveal(G, p)) ? (c => isFriendCard(G, c)) : (() => false);
     const trumpHeavy = bySuit.T && bySuit.T.length >= hand.length * 0.5;
+    const n = hand.length;
+    const suitLeft = s => ALL_IDS.reduce((a, k) => a + (effSuit(k, ctx) === s ? unseen(G, p, cardKey(k)) : 0), 0);
     let b = null;
     for (const s in bySuit) {
       for (const comp of decompose(bySuit[s], ctx)) {
         if (comp.cards.some(avoidF)) continue;
-        if (!isTop(G, p, comp.u, comp.top, s)) continue;
-        let sc = comp.u * comp.len * 10 + sumPts(comp.cards) * 0.3;
-        if (s === 'T') sc += trumpHeavy ? -2 : -15;
-        else if (opps.some(q => likelyVoid(G, q, s))) sc -= 25;
-        if (!b || sc > b.sc) b = { sc, cards: comp.cards };
+        if (!isTopComp(G, p, comp, s)) continue;
+        let sc = compSize(comp) * 10 + sumPts(comp.cards) * 0.3;
+        if (s === 'T') {
+          // 最大嘅主唔使一開波就打：前期多數留住（後手、保底、殺分），後期或者主牌多先慢慢打
+          let hold = n > 18 ? 34 : n > 10 ? 22 : 8;
+          if (trumpHeavy) hold -= 12;
+          if (p === G.dealer) hold -= 8;   // 莊家主牌多，有時要早啲吊主
+          sc -= hold * (0.6 + Math.random() * 0.8);
+        } else if (opps.some(q => likelyVoid(G, q, s))) sc -= 25;
+        else if (comp.u === 1 && n > 10 && Math.random() < 0.25 && suitLeft(s) >= 16) sc -= 100;   // 有時留住最大嘅副牌（嗰門仲多牌、未有人絕），等有分先搶
+        sc += Math.random() * 8 - 4;
+        if (!b || sc > b.sc) b = { sc, cards: comp.cards, s, comp };
       }
     }
-    if (b && b.sc > 0) return b.cards;
+    if (b && b.sc > 0) return splitJokers(b.cards);
 
     const lowKey = c => cardIdx(c, ctx) + cardPoints(c) * 1.5;
     // 朋友：出莊家（多數）絕咗嗰門，等莊家殺
@@ -375,8 +413,8 @@ const AI = (() => {
       return [all[0]];
     }
     const comps = decompose(bySuit.T, ctx);
-    const tops = comps.filter(c => isTop(G, p, c.u, c.top, 'T'));
-    if (tops.length) return tops[0].cards;
+    const tops = comps.filter(c => isTopComp(G, p, c, 'T'));
+    if (tops.length) return splitJokers(tops[0].cards);
     const multi = comps.filter(c => c.u >= 2).sort((a, c) => a.top - c.top);
     if (multi.length) return multi[0].cards;
     return [bySuit.T.sort((a, c) => lowKey(a) - lowKey(c))[0]];
@@ -388,6 +426,12 @@ const AI = (() => {
     if (!opsAfter.length) return 1;
     const ctx = G.ctx, suit = v >= 1000 ? 'T' : ld.suit, top = v % 1000;
     const u = ld.comps[0].u, len = ld.comps[0].len;
+    if (ld.comps[0].mix) {
+      // 混合拖拉機：要有人湊到同款更大先會輸
+      if (!mixBeatable(G, p, ld.comps[0], suit, top)) return 1;
+      const share = opsAfter.reduce((a, q) => a + (1 - relation(G, p, q)) / 2, 0) / 4;
+      return Math.max(0, 1 - share * 0.5);
+    }
     const share = opsAfter.reduce((a, q) => a + (1 - relation(G, p, q)) / 2, 0) / 4;
     let prob = 1;
     for (const k of ALL_IDS) {
@@ -438,7 +482,7 @@ const AI = (() => {
     plays.forEach((pl, i) => { const v = matchValue(pl.cards, ld, ctx); if (v !== null && v > bestV) { bestV = v; wi = i; } });
     const curW = plays[wi].player, rel = relation(G, p, curW);
     let trickPts = plays.reduce((a, pl) => a + sumPts(pl.cards), 0);
-    if (G.players[p].hand.length === ld.n) trickPts += kittyStake(G, p, Math.max(...ld.comps.map(c => c.u * c.len)));
+    if (G.players[p].hand.length === ld.n) trickPts += kittyStake(G, p, Math.max(...ld.comps.map(compSize)));
     const after = 4 - plays.length;
     const laters = []; for (let k = 1; k <= after; k++) laters.push((p + k) % 5);
     const opsAfter = laters.filter(q => relation(G, p, q) < 1);
@@ -447,15 +491,18 @@ const AI = (() => {
     const TEMPO = 3;
     const spW = safeProb(G, p, bestV, ld, opsAfter);
 
+    const hand = G.players[p].hand;
     const info = cands.map(cs => {
       const v = matchValue(cs, ld, ctx);
       const wins = v !== null && v > bestV;
       const pts = sumPts(cs);
-      const trumpCost = cs.filter(c => effSuit(c, ctx) === 'T').reduce((a, c) => a + cost(c, ctx), 0);
+      // 拆開一對／三張大牌出一張：手上仲有同款可以做後手，所以代價細啲
+      const dup = c => (trickPts >= 10 && cnt(hand, cardKey(c)) > cnt(cs, cardKey(c)) ? 1 : 0);
+      const trumpCost = cs.filter(c => effSuit(c, ctx) === 'T').reduce((a, c) => a + cost(c, ctx) * (dup(c) ? 0.8 : 1), 0);
       const plainCost = cs.filter(c => effSuit(c, ctx) !== 'T').reduce((a, c) => a + cost(c, ctx), 0);
       let pen = plainCost * 0.25 + trumpCost * (ld.suit === 'T' ? 0.3 : 0.5);
       const stake = trickPts + pts + F;
-      pen += cs.reduce((a, c) => a + (effSuit(c, ctx) === 'T' ? holdVal(G, p, c, G.players[p].hand.length) : 0), 0);
+      pen += cs.reduce((a, c) => a + (effSuit(c, ctx) === 'T' ? holdVal(G, p, c, hand.length) * (dup(c) ? 0.5 : 1) : 0), 0);
       if (trickPts === 0 && after > 0) pen += cs.reduce((a, c) => a + (effSuit(c, ctx) !== 'T' ? holdVal(G, p, c, G.players[p].hand.length) : 0), 0);
       let ev;
       if (wins) {
