@@ -78,7 +78,7 @@ I18N['zh-Hans'] = {
   'pl.view': "查看：", 'pl.curOpt': "本局（第 {n} 局）", 'pl.handOpt': "第 {n} 局",
   'setup.sub': '五人 · 三副牌 · 七张底', 'tab.local': '本机玩', 'tab.host': '网上开房', 'tab.join': '加入房间',
   'setup.humans': '真人玩家：', 'setup.watch': '0（观看电脑玩）', 'setup.nHum': '{n} 人', 'setup.speed': '电脑速度：',
-  'spd.fast': '快', 'spd.mid': '中', 'spd.slow': '慢', 'setup.seat': '座位 {n}：', 'setup.lang': '语言：',
+  'spd.fast': '快', 'spd.mid': '中', 'spd.slow': '慢', 'setup.seat': '座位 {n}：', 'setup.lang': '语言：', 'setup.hist': "允许查看全部出牌记录（关闭的话只能看上一轮）",
   'setup.hotseat': '多于一个真人：轮流使用同一台电脑，轮到谁就会弹出提示，其他人不要偷看。',
   'btn.start': '开始游戏', 'setup.name': '你的名字：', 'btn.open': '开房', 'setup.code': '房间码：', 'btn.join': '加入',
   'setup.hostTip': '开房后会有一个<b>房间码</b>。朋友在自己的设备打开同一个网址，选「加入房间」再输入房间码即可（最多 5 人，空位由电脑玩）。你的设备是主机，游戏期间不要关闭这个网页。',

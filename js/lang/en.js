@@ -79,7 +79,7 @@ I18N['en-US'] = {
   'pl.view': "Show:", 'pl.curOpt': "This hand (hand {n})", 'pl.handOpt': "Hand {n}",
   'setup.sub': '5 players · 3 decks · 7-card kitty', 'tab.local': 'This device', 'tab.host': 'Host online', 'tab.join': 'Join a room',
   'setup.humans': 'Human players:', 'setup.watch': '0 (watch the computers)', 'setup.nHum': '{n}', 'setup.speed': 'Computer speed:',
-  'spd.fast': 'Fast', 'spd.mid': 'Medium', 'spd.slow': 'Slow', 'setup.seat': 'Seat {n}:', 'setup.lang': 'Language:',
+  'spd.fast': 'Fast', 'spd.mid': 'Medium', 'spd.slow': 'Slow', 'setup.seat': 'Seat {n}:', 'setup.lang': 'Language:', 'setup.hist': "Allow viewing the full play history (if off, only the last trick can be viewed)",
   'setup.hotseat': 'More than one human: take turns on the same device. A prompt appears when it is someone\'s turn, so no peeking.',
   'btn.start': 'Start game', 'setup.name': 'Your name:', 'btn.open': 'Open room', 'setup.code': 'Room code:', 'btn.join': 'Join',
   'setup.hostTip': 'You will get a <b>room code</b>. Friends open the same web address on their own devices, choose "Join a room" and enter the code (up to 5 people; empty seats are played by the computer). Your device is the host, so keep this page open while playing.',

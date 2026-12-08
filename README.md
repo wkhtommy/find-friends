@@ -104,6 +104,7 @@ Dealers often void a suit when burying and then call that suit's A, so players t
 - **Notes**: during play, each seat has small "Void" boxes. Click to mark which suits you think that player is out of. They are only for you.
 - **Last trick** and **Kitty** (only the dealer can see it): buttons at the top right.
 - **Play history**: every card played in this hand or any earlier hand of the match (pick the hand from a menu). It shows how many copies of each card have been played (3 of each; a card turns grey once all are out), plus a trick-by-trick record of who played what, who won and how many points.
+  This can be turned off before the game starts (the “Allow viewing the full play history” option on the start screen, or in the host’s room). When it is off, the button is hidden and players can only look at the **Last trick**.
 - **Language**: choose at the top right or on the start screen. Online, each player can use their own language.
 
 ## How the computer plays
@@ -252,6 +253,7 @@ Notes:
 - **筆記**：出牌期間每個座位下方有「絕門」小格，點一下就會標記，純粹供你自己記錄誰絕了哪一門。
 - **上一輪**、**底牌**（只有莊家看得到）：右上角的按鈕。
 - **出牌紀錄**：查看本局或之前任何一局出過的所有牌（可在選單揀選哪一局），包括每種牌已出了多少張（每種 3 張，出完會變灰），以及逐輪記錄（誰出了甚麼、誰贏、得多少分）。
+  開局前可以關閉這個功能（開始畫面或者房主房間裏的「允許查看全部出牌紀錄」）。關閉後不會顯示這個按鈕，玩家只可以看**上一輪**。
 - **語言**：在右上角或開始畫面選擇 繁體中文、简体中文、English (US)、English (UK)、Español、Français、Deutsch、Italiano。網上玩時每人可以使用自己的語言。
 
 ## 電腦怎樣打

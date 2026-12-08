@@ -78,7 +78,7 @@ I18N['it'] = {
   'pl.view': "Mostra:", 'pl.curOpt': "Questa mano (mano {n})", 'pl.handOpt': "Mano {n}",
   'setup.sub': '5 giocatori · 3 mazzi · monte di 7 carte', 'tab.local': 'Questo dispositivo', 'tab.host': 'Crea stanza', 'tab.join': 'Entra in stanza',
   'setup.humans': 'Giocatori umani:', 'setup.watch': '0 (guarda il computer)', 'setup.nHum': '{n}', 'setup.speed': 'Velocità del computer:',
-  'spd.fast': 'Veloce', 'spd.mid': 'Media', 'spd.slow': 'Lenta', 'setup.seat': 'Posto {n}:', 'setup.lang': 'Lingua:',
+  'spd.fast': 'Veloce', 'spd.mid': 'Media', 'spd.slow': 'Lenta', 'setup.seat': 'Posto {n}:', 'setup.lang': 'Lingua:', 'setup.hist': "Consenti di vedere tutta la cronologia (altrimenti solo l’ultima presa)",
   'setup.hotseat': 'Più umani: a turno sullo stesso dispositivo. Quando tocca a qualcuno compare un avviso, quindi niente sbirciate.',
   'btn.start': 'Inizia', 'setup.name': 'Il tuo nome:', 'btn.open': 'Crea stanza', 'setup.code': 'Codice stanza:', 'btn.join': 'Entra',
   'setup.hostTip': 'Riceverai un <b>codice stanza</b>. Gli amici aprono lo stesso indirizzo web sui loro dispositivi, scelgono "Entra in stanza" e inseriscono il codice (fino a 5 persone; i posti vuoti li gioca il computer). Il tuo dispositivo è l’host: tieni aperta questa pagina durante la partita.',

@@ -79,7 +79,7 @@ I18N['fr'] = {
   'pl.view': "Afficher :", 'pl.curOpt': "Cette donne (donne {n})", 'pl.handOpt': "Donne {n}",
   'setup.sub': '5 joueurs · 3 jeux · chien de 7 cartes', 'tab.local': 'Cet appareil', 'tab.host': 'Créer un salon', 'tab.join': 'Rejoindre',
   'setup.humans': 'Joueurs humains :', 'setup.watch': '0 (regarder l’ordinateur)', 'setup.nHum': '{n}', 'setup.speed': 'Vitesse de l’ordinateur :',
-  'spd.fast': 'Rapide', 'spd.mid': 'Moyenne', 'spd.slow': 'Lente', 'setup.seat': 'Place {n} :', 'setup.lang': 'Langue :',
+  'spd.fast': 'Rapide', 'spd.mid': 'Moyenne', 'spd.slow': 'Lente', 'setup.seat': 'Place {n} :', 'setup.lang': 'Langue :', 'setup.hist': "Autoriser l’historique complet des plis (sinon, seulement le dernier pli)",
   'setup.hotseat': 'Plusieurs humains : jouez à tour de rôle sur le même appareil. Un message apparaît quand c’est le tour de quelqu’un, donc on ne regarde pas.',
   'btn.start': 'Commencer', 'setup.name': 'Votre nom :', 'btn.open': 'Créer le salon', 'setup.code': 'Code du salon :', 'btn.join': 'Rejoindre',
   'setup.hostTip': 'Vous obtiendrez un <b>code de salon</b>. Vos amis ouvrent la même adresse web sur leurs appareils, choisissent « Rejoindre » et saisissent le code (jusqu’à 5 personnes ; les places vides sont jouées par l’ordinateur). Votre appareil est l’hôte : gardez cette page ouverte pendant la partie.',

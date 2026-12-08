@@ -357,7 +357,7 @@ function endHand(lastW) {
   // 出牌紀錄：留低成局（之後可以喺「出牌紀錄」揀返睇）
   const rec = { handNo: G.handNo, dealer: d, ctx: { ...G.ctx }, tricks: G.tricks, total };
   G.history.push(rec);
-  if (NET.mode === 'host') netBroadcast({ t: 'hist', h: rec });
+  if (NET.mode === 'host' && histOn()) netBroadcast({ t: 'hist', h: rec });
   G.endShown = true;
   render();
   showEndModal();
@@ -392,7 +392,7 @@ function showEndModal() {
   const bNew = $('#mNew'), bNext = $('#mNext');
   if (bNew) {
     if (NET.mode === 'client') bNew.outerHTML = `<span id="mWait" class="dim">${t('end.waitHost')}</span>`;
-    else if (NET.mode === 'host') bNew.onclick = () => newMatch({ speed: G.cfg.speed, players: G.players.map(pl => ({ name: pl.name, ai: pl.ai, human: pl.human, remote: pl.remote, away: pl.away })) });
+    else if (NET.mode === 'host') bNew.onclick = () => newMatch({ speed: G.cfg.speed, history: G.cfg.history, players: G.players.map(pl => ({ name: pl.name, ai: pl.ai, human: pl.human, remote: pl.remote, away: pl.away })) });
     else bNew.onclick = () => showSetup();
   }
   if (bNext) bNext.onclick = () => { bNext.disabled = true; bNext.textContent = t('end.starting'); sendAct({ t: 'next' }); };
@@ -483,7 +483,7 @@ function viewFor(s) {
     hand: G.players[s].hand,
     kitty: G.phase === 'handEnd' || (mineDealer && (G.phase === 'friend' || G.phase === 'play')) ? G.kitty : [],
     kittyNew: mineDealer && G.phase === 'kitty' && G.kittyNew ? [...G.kittyNew] : null,
-    endData: G.phase === 'handEnd' ? G.endData : null, tricks: G.tricks, nextDealer: G.nextDealer, matchOver: !!G.matchOver,
+    endData: G.phase === 'handEnd' ? G.endData : null, tricks: histOn() ? G.tricks : [], histOn: histOn(), nextDealer: G.nextDealer, matchOver: !!G.matchOver,
     sugg: G.awaiting === s ? G.sugg : null, friendSug: G.awaiting === s ? G.friendSug : null
   };
 }
@@ -607,6 +607,7 @@ function renderInfo() {
   const dealerView = G.viewer === G.dealer && (!G.hotseat || G.awaiting === G.viewer);
   $('#btnKitty').style.display = (G.phase === 'play' && dealerView && G.players[G.viewer].human) || G.phase === 'handEnd' ? '' : 'none';
   $('#btnLast').disabled = !G.lastTrick;
+  $('#btnPlayed').style.display = histOn() ? '' : 'none';
   $('#btnPlayed').disabled = !(G.phase === 'play' || (G.history && G.history.length));
 }
 function notesVisible() {
@@ -860,7 +861,8 @@ function langSelect(id) {
 // 開始畫面嘅輸入（轉語言重畫時保留）
 function setupDraft() {
   const v = id => { const e = $('#' + id); return e ? e.value : null; };
-  return { me: v('sMe'), code: v('sCode'), hum: v('sHum'), spd: v('sSpd'), names: [0, 1, 2, 3, 4].map(i => v('sN' + i)) };
+  const h = $('#sHist');
+  return { me: v('sMe'), code: v('sCode'), hum: v('sHum'), spd: v('sSpd'), hist: h ? h.checked : null, names: [0, 1, 2, 3, 4].map(i => v('sN' + i)) };
 }
 function showSetup(tab, draft) {
   if (NET.mode !== 'local') netReset();
@@ -876,6 +878,8 @@ function showSetup(tab, draft) {
   const humans = draft && draft.hum != null ? +draft.hum : saved ? saved.humans : 1;
   const names = [0, 1, 2, 3, 4].map(i => (draft && draft.names[i] != null ? draft.names[i] : saved && saved.names[i]) || dflt(i));
   const myName = (draft && draft.me != null ? draft.me : (netSaved && netSaved.name) || (saved && saved.names[0])) || t('player.x');
+  const histOK = draft && draft.hist != null ? draft.hist : !(saved && saved.hist === false);
+  const histRow = `<div class="frow"><label class="chk"><input type="checkbox" id="sHist"${histOK ? ' checked' : ''}> ${t('setup.hist')}</label></div>`;
   const speedSel = id => `<select id="${id}"><option value="350">${t('spd.fast')}</option><option value="750">${t('spd.mid')}</option><option value="1300">${t('spd.slow')}</option></select>`;
   const tabs = `<div class="tabs">${[['local', 'tab.local'], ['host', 'tab.host'], ['join', 'tab.join']]
     .map(([k, l]) => `<button class="tab ${k === tab ? 'on' : ''}" data-tab="${k}">${t(l)}</button>`).join('')}</div>`;
@@ -883,12 +887,14 @@ function showSetup(tab, draft) {
   if (tab === 'local') {
     body = `<div class="frow">${t('setup.humans')} <select id="sHum">${[0, 1, 2, 3, 4, 5].map(n => `<option value="${n}">${n === 0 ? t('setup.watch') : t('setup.nHum', { n })}</option>`).join('')}</select>
       ${t('setup.speed')} ${speedSel('sSpd')}</div>
+    ${histRow}
     <div id="sNames"></div>
     <p class="dim">${t('setup.hotseat')}</p>
     <div class="btnrow"><button id="sRules" class="sec">${t('btn.rules')}</button><button id="sGo">${t('btn.start')}</button></div>`;
   } else if (tab === 'host') {
     body = `<div class="frow">${t('setup.name')} <input id="sMe" maxlength="8" value="${esc(myName)}"></div>
     <div class="frow">${t('setup.speed')} ${speedSel('sSpd')}</div>
+    ${histRow}
     <p class="dim">${t('setup.hostTip')}</p>
     <div class="btnrow"><button id="sRules" class="sec">${t('btn.rules')}</button><button id="sGo">${t('btn.open')}</button></div>`;
   } else {
@@ -905,11 +911,13 @@ function showSetup(tab, draft) {
   $('#sRules').onclick = showRules;
   const sSpd = $('#sSpd');
   if (sSpd) sSpd.value = String(draft && draft.spd ? draft.spd : saved ? saved.speed : 750);
+  const saveHist = () => { const cfg = saved || { humans: 1, names: [], speed: 750 }; cfg.hist = $('#sHist').checked; localStorage.setItem('zpy_cfg', JSON.stringify(cfg)); return cfg.hist; };
   const saveNet = (name, code) => localStorage.setItem('zpy_net', JSON.stringify({ name, code: code || (netSaved && netSaved.code) || '' }));
   if (tab === 'host') {
     $('#sGo').onclick = () => {
       const me = ($('#sMe').value || '').trim().slice(0, 8) || t('player.x');
       saveNet(me);
+      NET.hist = saveHist();
       hostOpen(me, +sSpd.value);
     };
     return;
@@ -940,8 +948,9 @@ function showSetup(tab, draft) {
     const h = +sHum.value;
     const nms = [0, 1, 2, 3, 4].map(i => (i < h ? (($(`#sN${i}`).value || '').trim() || dflt(i)) : null));
     const keep = [0, 1, 2, 3, 4].map(i => (i < h ? nms[i] : names[i]));
-    localStorage.setItem('zpy_cfg', JSON.stringify({ humans: h, names: keep, speed: +sSpd.value }));
-    newMatch({ speed: +sSpd.value, players: nms.map((n, i) => (i < h ? { name: n, human: true } : { name: '', ai: i, human: false })) });
+    const hist = $('#sHist').checked;
+    localStorage.setItem('zpy_cfg', JSON.stringify({ humans: h, names: keep, speed: +sSpd.value, hist }));
+    newMatch({ speed: +sSpd.value, history: hist, players: nms.map((n, i) => (i < h ? { name: n, human: true } : { name: '', ai: i, human: false })) });
   };
 }
 
@@ -958,7 +967,10 @@ function playRecords() {
   // 最新嘅排最前
   return [out[0] && out[0].key === 'cur' ? out[0] : null, ...out.filter(o => o.key !== 'cur').reverse()].filter(Boolean);
 }
+// 設定：可唔可以睇全部出牌紀錄（關咗就只得「上一輪」）
+function histOn() { return NET.mode === 'client' ? G.histOn !== false : !(G.cfg && G.cfg.history === false); }
 function showPlayed(sel) {
+  if (!histOn()) return;
   const recs = playRecords();
   if (!recs.length) return;
   const pick = recs.find(o => o.key === sel) || recs[0];

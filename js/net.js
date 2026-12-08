@@ -139,7 +139,7 @@ function hostHello(conn, d) {
   G.humanCount = P.filter(x => x.human).length;
   netSend(conn, { t: 'welcome', seat: s, code: NET.code });
   netSend(conn, { t: 'logAll', list: G.log });
-  netSend(conn, { t: 'histAll', list: G.history });
+  if (histOn()) netSend(conn, { t: 'histAll', list: G.history });
   log('log.joined', { p: { p: s }, n: s + 1 });
   toastAll({ k: 'toast.joined', a: { p: { p: s } } });
   render();
@@ -187,8 +187,10 @@ function showHostLobby() {
     <p class="dim">${t('net.lobbyTip')}</p>
     ${seatListHTML(NET.lobbyNames, 0)}
     <div class="frow">${t('setup.speed')} <select id="hSpd"><option value="350">${t('spd.fast')}</option><option value="750">${t('spd.mid')}</option><option value="1300">${t('spd.slow')}</option></select></div>
+    <div class="frow"><label class="chk"><input type="checkbox" id="hHist"${NET.hist !== false ? ' checked' : ''}> ${t('setup.hist')}</label></div>
     <div class="btnrow"><button id="hClose" class="sec">${t('net.close')}</button><button id="hGo">${t('net.start', { n })}</button></div>`, showHostLobby);
   const spd = $('#hSpd'); spd.value = String(NET.speed); spd.onchange = () => { NET.speed = +spd.value; };
+  $('#hHist').onchange = e => { NET.hist = e.target.checked; };
   const cp = $('#hCopy');
   if (cp) cp.onclick = () => {
     const box = $('#hLink'); box.select();
@@ -214,7 +216,7 @@ function hostStart() {
   });
   NET.seatConn = conns;
   NET.seatConn.forEach((c, s) => c && netSend(c, { t: 'welcome', seat: s, code: NET.code }));
-  newMatch({ speed: NET.speed, players });
+  newMatch({ speed: NET.speed, history: NET.hist !== false, players });
   log('log.seats', { list: [0, 1, 2, 3, 4].map(p => ({ p })) });
 }
 
@@ -235,7 +237,7 @@ function clientJoin(name, code) {
   netReset();
   code = String(code || '').trim().toUpperCase();
   NET.mode = 'client'; NET.lost = false; NET.name = name; NET.code = code;
-  G.phase = 'lobby'; G.players = []; G.handNo = 0; G.history = []; G.lastTrick = null;
+  G.phase = 'lobby'; G.players = []; G.handNo = 0; G.history = []; G.lastTrick = null; G.histOn = undefined;
   showModal(`<h2>${t('net.joining', { c: esc(code) })}</h2><p class="dim">${t('net.connHost')}</p><div class="btnrow"><button id="nBack" class="sec">${t('btn.cancel')}</button></div>`);
   $('#nBack').onclick = () => showSetup('join');
   const peer = new Peer();
@@ -315,7 +317,7 @@ function applyView(v) {
   Object.assign(G, {
     phase: v.phase, handNo: v.handNo, dealer: v.dealer, ctx: v.ctx, bidLevel: v.bidLevel, trumpDecided: v.trumpDecided,
     bid: v.bid, friend: v.friend, team: v.team, trick: v.trick, lastTrick: v.lastTrick, turn: v.turn, awaiting: v.awaiting,
-    dealIdx: v.dealIdx, kitty: v.kitty, endData: v.endData, tricks: v.tricks || [], nextDealer: v.nextDealer, matchOver: v.matchOver,
+    dealIdx: v.dealIdx, kitty: v.kitty, endData: v.endData, tricks: v.tricks || [], nextDealer: v.nextDealer, matchOver: v.matchOver, histOn: v.histOn,
     sugg: v.sugg, friendSug: v.friendSug, viewer: v.seat, hotseat: false
   });
   G.kittyNew = v.kittyNew ? new Set(v.kittyNew) : null;

@@ -78,7 +78,7 @@ I18N['es'] = {
   'pl.view': "Ver:", 'pl.curOpt': "Esta mano (mano {n})", 'pl.handOpt': "Mano {n}",
   'setup.sub': '5 jugadores · 3 barajas · fondo de 7 cartas', 'tab.local': 'Este dispositivo', 'tab.host': 'Crear sala', 'tab.join': 'Unirse a sala',
   'setup.humans': 'Jugadores humanos:', 'setup.watch': '0 (ver jugar al ordenador)', 'setup.nHum': '{n}', 'setup.speed': 'Velocidad del ordenador:',
-  'spd.fast': 'Rápida', 'spd.mid': 'Media', 'spd.slow': 'Lenta', 'setup.seat': 'Asiento {n}:', 'setup.lang': 'Idioma:',
+  'spd.fast': 'Rápida', 'spd.mid': 'Media', 'spd.slow': 'Lenta', 'setup.seat': 'Asiento {n}:', 'setup.lang': 'Idioma:', 'setup.hist': "Permitir ver todo el historial de jugadas (si no, solo la última baza)",
   'setup.hotseat': 'Varios humanos: os turnáis en el mismo dispositivo. Aparece un aviso cuando le toca a alguien, así que nada de mirar.',
   'btn.start': 'Empezar', 'setup.name': 'Tu nombre:', 'btn.open': 'Crear sala', 'setup.code': 'Código de sala:', 'btn.join': 'Unirse',
   'setup.hostTip': 'Recibirás un <b>código de sala</b>. Tus amigos abren la misma dirección web en sus dispositivos, eligen "Unirse a sala" e introducen el código (hasta 5 personas; los asientos vacíos los juega el ordenador). Tu dispositivo es el anfitrión: no cierres esta página mientras jugáis.',

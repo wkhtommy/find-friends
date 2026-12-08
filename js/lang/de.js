@@ -78,7 +78,7 @@ I18N['de'] = {
   'pl.view': "Anzeigen:", 'pl.curOpt': "Diese Runde (Runde {n})", 'pl.handOpt': "Runde {n}",
   'setup.sub': '5 Spieler · 3 Kartenspiele · 7 Karten im Skat', 'tab.local': 'Dieses Gerät', 'tab.host': 'Raum öffnen', 'tab.join': 'Raum beitreten',
   'setup.humans': 'Menschliche Spieler:', 'setup.watch': '0 (Computer zuschauen)', 'setup.nHum': '{n}', 'setup.speed': 'Computer-Tempo:',
-  'spd.fast': 'Schnell', 'spd.mid': 'Mittel', 'spd.slow': 'Langsam', 'setup.seat': 'Platz {n}:', 'setup.lang': 'Sprache:',
+  'spd.fast': 'Schnell', 'spd.mid': 'Mittel', 'spd.slow': 'Langsam', 'setup.seat': 'Platz {n}:', 'setup.lang': 'Sprache:', 'setup.hist': "Gesamten Spielverlauf anzeigen erlauben (sonst nur den letzten Stich)",
   'setup.hotseat': 'Mehrere Menschen: abwechselnd am selben Gerät spielen. Wenn jemand dran ist, erscheint ein Hinweis – also nicht spicken.',
   'btn.start': 'Spiel starten', 'setup.name': 'Dein Name:', 'btn.open': 'Raum öffnen', 'setup.code': 'Raumcode:', 'btn.join': 'Beitreten',
   'setup.hostTip': 'Du erhältst einen <b>Raumcode</b>. Deine Freunde öffnen dieselbe Webadresse auf ihren Geräten, wählen „Raum beitreten“ und geben den Code ein (bis zu 5 Personen; freie Plätze spielt der Computer). Dein Gerät ist der Gastgeber, lass diese Seite während des Spiels offen.',

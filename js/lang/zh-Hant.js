@@ -88,7 +88,7 @@ I18N['zh-Hant'] = {
   // 開始畫面
   'setup.sub': '五人 · 三副牌 · 七張底', 'tab.local': '本機玩', 'tab.host': '網上開房', 'tab.join': '加入房間',
   'setup.humans': '真人玩家：', 'setup.watch': '0（觀看電腦玩）', 'setup.nHum': '{n} 人', 'setup.speed': '電腦速度：',
-  'spd.fast': '快', 'spd.mid': '中', 'spd.slow': '慢', 'setup.seat': '座位 {n}：', 'setup.lang': '語言：',
+  'spd.fast': '快', 'spd.mid': '中', 'spd.slow': '慢', 'setup.seat': '座位 {n}：', 'setup.lang': '語言：', 'setup.hist': "允許查看全部出牌紀錄（關閉的話只可以看上一輪）",
   'setup.hotseat': '多於一個真人：輪流使用同一部電腦，輪到誰就會彈出提示，其他人不要偷看。',
   'btn.start': '開始遊戲', 'setup.name': '你的名字：', 'btn.open': '開房', 'setup.code': '房間碼：', 'btn.join': '加入',
   'setup.hostTip': '開房後會有一個<b>房間碼</b>。朋友在自己的裝置打開同一個網址，選「加入房間」再輸入房間碼即可（最多 5 人，空位由電腦玩）。你的裝置是主機，遊戲期間不要關閉這個網頁。',
