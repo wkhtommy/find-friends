@@ -198,6 +198,8 @@ html:not([lang^="zh"]) body { font-family: "Segoe UI", Roboto, "Helvetica Neue",
 html:not([lang^="zh"]) .title { letter-spacing: 0; font-size: 22px; }
 html:not([lang^="zh"]) .dlg .logo { letter-spacing: 1px; font-size: 40px; }
 .langsel { background: #123f2e; color: #fff; font-size: 15px; }
+/* 開始畫面嘅遮罩唔好蓋住右上角語言選單 */
+#langSel { position: relative; z-index: 60; }
 .dlg .frow.center { justify-content: center; }
 
 /* ---------- 出過的牌 ---------- */

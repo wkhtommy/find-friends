@@ -44,7 +44,7 @@ I18N['zh-Hans'] = {
   'end.waitHost': '等待主机开新一场…',
   'role.dealer': '庄', 'role.friend': '朋友', 'role.def': '闲',
   'hint.auto': '提示：自动选牌', 'hint.must': '提示：只标必出', 'hint.off': '提示：关',
-  'btn.last': '上一轮', 'btn.played': '出过的牌', 'btn.kitty': '底牌', 'btn.rules': '规则', 'btn.new': '新游戏',
+  'btn.last': '上一轮', 'btn.played': "出牌记录", 'btn.kitty': '底牌', 'btn.rules': '规则', 'btn.new': '新游戏',
   'info.hand': '第 {n} 局', 'info.dealer': '庄家：{x}', 'info.undecided': '未定', 'info.level': '打：<b>{lv}</b>',
   'info.trump': '主：<b>{x}</b>', 'info.friend': '朋友：第 {n} 张 {c}', 'info.dealerSelf': '庄家自己（1 打 4）',
   'info.seen': '（已出 {n} 张）', 'info.defPts': '闲家得分：<b>{n}</b>', 'info.nonDealerPts': '非庄家得分：<b>{n}</b>（朋友未现身）',
@@ -73,8 +73,9 @@ I18N['zh-Hans'] = {
   'fd.all3': '。⚠ 三张都在你这里，叫这张等于 1 打 4！', 'fd.risk': '。⚠ 你自己有 {n} 张，很容易自己出到第 {m} 张变成 1 打 4',
   'btn.ok': '确定', 'btn.close': '关闭',
   'lt.title': '上一轮', 'lt.win': '{p} 赢，得 {n} 分', 'kt.title': '底牌', 'kt.pts': '底牌分：{n}',
-  'pl.title': '本局出过的牌', 'pl.grid': '每种牌已出张数（每种共 3 张；灰色＝已出完）', 'pl.tricks': '逐轮记录',
+  'pl.title': "出牌记录", 'pl.grid': '每种牌已出张数（每种共 3 张；灰色＝已出完）', 'pl.tricks': '逐轮记录',
   'pl.trickN': '第 {n} 轮', 'pl.none': '这一局还没有出牌。', 'pl.current': '进行中', 'pl.pts': '{n} 分',
+  'pl.view': "查看：", 'pl.curOpt': "本局（第 {n} 局）", 'pl.handOpt': "第 {n} 局",
   'setup.sub': '五人 · 三副牌 · 七张底', 'tab.local': '本机玩', 'tab.host': '网上开房', 'tab.join': '加入房间',
   'setup.humans': '真人玩家：', 'setup.watch': '0（观看电脑玩）', 'setup.nHum': '{n} 人', 'setup.speed': '电脑速度：',
   'spd.fast': '快', 'spd.mid': '中', 'spd.slow': '慢', 'setup.seat': '座位 {n}：', 'setup.lang': '语言：',
@@ -118,7 +119,7 @@ I18N['zh-Hans'] = {
     <li><b>胜出</b>：第一个打过 A 的玩家赢得整场。</li>
     <li><b>策略（不是规则）</b>：庄家通常扣底时尽量绝一门，再叫该门的 A 做朋友，所以大家会估计庄家绝了叫朋友那一门；但也不要扣太多分。电脑也会这样打，但不一定每次都这样。</li>
     <li><b>笔记</b>：出牌期间每个座位下面有「绝门」小格，点一下就打叉，纯粹给你自己记录谁绝了哪一门。</li>
-    <li><b>出过的牌</b>：右上角「上一轮」看上一轮；「出过的牌」看本局所有已出的牌和逐轮记录。</li>
+    <li><b>出牌记录</b>：右上角「上一轮」看上一轮；「出牌记录」看本局和之前每一局出过的所有牌，以及逐轮记录。</li>
     <li><b>网上玩</b>：一人选「网上开房」取得房间码，其他人在自己的设备选「加入房间」。开房的设备是主机，不要关闭网页。有人断线时电脑会代打，用同一个名字再加入即可接回。</li>
   </ul>`
 };

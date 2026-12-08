@@ -82,6 +82,33 @@ const AI = (() => {
     const f = G.friend;
     return !!f.card && !f.resolved && p !== G.dealer && f.n - f.seen === 1 && cnt(G.players[p].hand, cardKey(f.card)) >= 1;
   }
+  /* ---------- 跳唔跳出嚟做朋友 ----------
+   * 手上有朋友牌唔一定即刻跳出嚟：真人好多時會先攞分、睇下比分先決定。
+   *  - 牌好（主多、大牌多）→ 傾向跳出嚟幫莊家
+   *  - 閒家已經攞咗好多分、莊家方好難守 → 唔跳，留喺閒家一齊贏
+   *  - 比分平衡就未必跳：大家都唔升級，至少唔輸
+   * 每個電腦每局有自己嘅「性格」（隨機），所以冇一定。 */
+  function jumpBias(G, p) {
+    if (!G.aiBias || G.aiBias.hand !== G.handNo) G.aiBias = { hand: G.handNo, v: [0, 1, 2, 3, 4].map(() => Math.random() * 1.6 - 0.8) };
+    return G.aiBias.v[p];
+  }
+  function wantJoin(G, p) {
+    const ctx = G.ctx, hand = G.players[p].hand, n = hand.length;
+    if (!n) return true;
+    // 牌力：主牌比例、王同級牌
+    const T = hand.filter(c => effSuit(c, ctx) === 'T');
+    const big = T.filter(c => c.suit === 'J' || c.rank === ctx.level).length;
+    let sc = (T.length / n - 0.36) * 4 + (big / n) * 3;
+    // 比分：除咗莊家同自己，其他人已經攞咗幾多分（跳出嚟之後佢哋就係閒家）
+    let others = 0, taken = 0;
+    G.players.forEach((pl, i) => { taken += pl.points; if (i !== G.dealer && i !== p) others += pl.points; });
+    const left = Math.max(0, 300 - taken);
+    const proj = others + left * 0.45;                       // 估跳出嚟之後閒家最後大約有幾多分
+    if (proj >= 120) sc -= (proj - 110) / 40;                // 莊家方好難守：唔跳
+    else if (proj <= 80) sc += 0.5;                          // 莊家方穩：跳出嚟一齊升級
+    return sc + jumpBias(G, p) > 0;
+  }
+
   /* ---------- 估朋友（概率） ----------
    * 朋友未現身之前，每個電腦都會估邊個係朋友：
    *  - 自己手上有叫嗰隻牌：其他人都可能有，唔一定輪到自己做朋友
@@ -96,6 +123,7 @@ const AI = (() => {
     const key = cardKey(f.card);
     const h = cnt(G.players[p].hand, key);
     if (!h) return 0;
+    if (!wantJoin(G, p)) return 0.05;   // 暫時唔想跳出嚟：當自己係閒家咁打
     const others = Math.max(0, unseen(G, p, key) - dealerCopiesLeft(G));
     let prob = Math.min(1, h / (h + others * 0.2));
     // 見到其他人似朋友（俾分落莊家），自己就未必係
@@ -203,9 +231,11 @@ const AI = (() => {
       const haveA = cnt(hand, s + callRank);
       if (haveA >= 2) continue;
       const pairsOf = list => groupCards(list, ctx).filter(g => g.cards.length >= 2).length;
+      // 嗰門有好牌型（拖拉機、混合拖拉機、三條）就唔好為咗絕門而扣晒，考慮第二門
+      const structOf = list => decompose(list, ctx).reduce((a, c) => a + (c.len >= 2 ? compSize(c) * 5 : c.u === 3 ? 12 : 0), 0);
       // 方案一：成門扣晒（絕門），叫第 1 張 A
       if (cs.length <= 7 && sumPts(cs) <= 25) {
-        const sc = -cs.length * 3 - sumPts(cs) * 0.6 - haveA * 12 - pairsOf(cs) * 4 + Math.random() * 2;
+        const sc = -cs.length * 3 - sumPts(cs) * 0.6 - haveA * 12 - pairsOf(cs) * 4 - structOf(cs) + Math.random() * 2;
         if (!b || sc > b.sc) b = { sc, suit: s, cards: cs };
       }
       // 方案二：自己有一張 A，留低 A 同一張細牌，其餘扣晒，叫第 2 張 A；
@@ -215,7 +245,7 @@ const AI = (() => {
         const low = cs.filter(c => c !== ace).sort((x, y) => (cardIdx(x, ctx) + cardPoints(x) * 2) - (cardIdx(y, ctx) + cardPoints(y) * 2))[0];
         const dis = cs.filter(c => c !== ace && c !== low);
         if (dis.length <= 7 && sumPts(dis) <= 25) {
-          const sc = -dis.length * 3 - sumPts(dis) * 0.6 - pairsOf(dis) * 4 - 1 + Math.random() * 2;
+          const sc = -dis.length * 3 - sumPts(dis) * 0.6 - pairsOf(dis) * 4 - structOf(dis) - 1 + Math.random() * 2;
           if (!b || sc > b.sc) b = { sc, suit: s, cards: dis };
         }
       }
@@ -311,9 +341,11 @@ const AI = (() => {
   }
   function pickFill(cards, need, ctx, mode) {
     const gc = new Map(); cards.forEach(c => gc.set(cardKey(c), (gc.get(cardKey(c)) || 0) + 1));
+    const len = {}; cards.forEach(c => { const s = effSuit(c, ctx); len[s] = (len[s] || 0) + 1; });
     const key = c => {
       const t = effSuit(c, ctx) === 'T', i = cardIdx(c, ctx), pts = cardPoints(c), pair = gc.get(cardKey(c)) > 1;
-      if (mode === 'points') return (t ? 40 : 0) - pts * 3 + i * 0.5 + (pair ? 3 : 0);
+      // 墊分俾隊友：短門嘅分先墊（長門留住組合同分遲啲用）
+      if (mode === 'points') return (t ? 40 : 0) - pts * 3 + i * 0.5 + (pair ? 3 : 0) + len[effSuit(c, ctx)] * 0.4;
       return (t ? 40 : 0) + i + pts * 1.5 + (pair ? 5 : 0);
     };
     return [...cards].sort((a, b) => key(a) - key(b)).slice(0, need);
@@ -361,7 +393,7 @@ const AI = (() => {
     const ctx = G.ctx, hand = G.players[p].hand;
     const fc = hand.find(c => isFriendCard(G, c));
     // 朋友：手上嘅朋友牌最大先出嚟現身（贏到呢輪）；否則留住做上手牌
-    if (canReveal(G, p) && isTop(G, p, 1, cardIdx(fc, ctx), effSuit(fc, ctx)) && Math.random() < 0.7) return [fc];
+    if (canReveal(G, p) && wantJoin(G, p) && isTop(G, p, 1, cardIdx(fc, ctx), effSuit(fc, ctx)) && Math.random() < 0.7) return [fc];
     // 莊家：叫咗第 N 張而自己有前面幾張，先出自己嗰張（佔第 1 張），朋友之後先上手
     if (p === G.dealer && fc && !G.friend.resolved && G.friend.n - G.friend.seen >= 2 &&
         isTop(G, p, 1, cardIdx(fc, ctx), effSuit(fc, ctx))) return [fc];
@@ -372,6 +404,8 @@ const AI = (() => {
     const trumpHeavy = bySuit.T && bySuit.T.length >= hand.length * 0.5;
     const n = hand.length;
     const suitLeft = s => ALL_IDS.reduce((a, k) => a + (effSuit(k, ctx) === s ? unseen(G, p, cardKey(k)) : 0), 0);
+    // 莊家嘅朋友（已現身）：幫莊家攞分、壓住閒家，A 同好牌型可以早啲打
+    const amFriend = p !== G.dealer && G.friend.resolved && G.team.includes(p);
     let b = null;
     for (const s in bySuit) {
       for (const comp of decompose(bySuit[s], ctx)) {
@@ -394,6 +428,7 @@ const AI = (() => {
           if (p === G.dealer) hold -= 8;   // 莊家主牌多，有時要早啲吊主
           sc -= hold * (0.6 + Math.random() * 0.8);
         } else if (opps.some(q => likelyVoid(G, q, s))) sc -= 25;
+        else if (amFriend) sc += 6;
         else if (comp.u === 1 && n > 10 && Math.random() < 0.25 && suitLeft(s) >= 16) sc -= 100;   // 有時留住最大嘅副牌（嗰門仲多牌、未有人絕），等有分先搶
         sc += Math.random() * 8 - 4;
         if (!b || sc > b.sc) b = { sc, cards: comp.cards, s, comp };
@@ -543,6 +578,8 @@ const AI = (() => {
       if (hand.some(x => effSuit(x, ctx) === s && Math.abs(cardIdx(x, ctx) - i) === 1 && cnt(hand, cardKey(x)) >= 2)) v += 3;
       if (have === 3) v *= use === 1 ? 0.6 : 1.2;
       if (n <= 6) v *= 0.5;
+      // 長門：留住對子／三條遲啲跟對有用；短門：好快冇得跟，拆咗都冇咁可惜
+      if (s !== 'T') { const len = hand.filter(x => effSuit(x, ctx) === s).length; v *= len <= 4 ? 0.6 : len >= 9 ? 1.2 : 1; }
       if (loose && s !== 'T' && i <= 6 && !(have === 2 && hand.some(x => effSuit(x, ctx) === s && Math.abs(cardIdx(x, ctx) - i) === 1 && cnt(hand, cardKey(x)) >= 2))) v *= 0.3;
       pen += v;
     }
@@ -599,7 +636,7 @@ const AI = (() => {
     });
 
     // 朋友唔使急住跳出嚟：只係喺朋友牌贏到呢輪先出（例如莊家出 A 嗰陣唔好跟 A 浪費）
-    const reveal = canReveal(G, p);
+    const reveal = canReveal(G, p) && wantJoin(G, p);
     if (reveal) {
       const f = info.filter(x => x.hasF && x.wins);
       if (f.length) return best(f, x => x.ev).cs;
@@ -609,7 +646,7 @@ const AI = (() => {
       }
     }
     let pool = info;
-    if (reveal || candidate(G, p)) { const nf = info.filter(x => !x.hasF); if (nf.length) pool = nf; }
+    if (canReveal(G, p) || candidate(G, p)) { const nf = info.filter(x => !x.hasF); if (nf.length) pool = nf; }
     return best(pool, x => x.ev + Math.random() * 0.3).cs;
   }
 

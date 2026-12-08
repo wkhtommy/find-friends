@@ -44,7 +44,7 @@ I18N['it'] = {
   'end.waitHost': 'In attesa che l’host avvii una nuova partita…',
   'role.dealer': 'Banco', 'role.friend': 'Amico', 'role.def': 'Avv.',
   'hint.auto': 'Aiuto: selezione automatica', 'hint.must': 'Aiuto: solo obbligatorie', 'hint.off': 'Aiuto: no',
-  'btn.last': 'Ultima presa', 'btn.played': 'Carte giocate', 'btn.kitty': 'Monte', 'btn.rules': 'Regole', 'btn.new': 'Nuova partita',
+  'btn.last': 'Ultima presa', 'btn.played': "Cronologia", 'btn.kitty': 'Monte', 'btn.rules': 'Regole', 'btn.new': 'Nuova partita',
   'info.hand': 'Mano {n}', 'info.dealer': 'Banco: {x}', 'info.undecided': 'da decidere', 'info.level': 'Livello: <b>{lv}</b>',
   'info.trump': 'Briscola: <b>{x}</b>', 'info.friend': 'Amico: la {n}ª {c}', 'info.dealerSelf': 'il banco stesso (1 contro 4)',
   'info.seen': ' ({n} giocate)', 'info.defPts': 'Avversari: <b>{n}</b>', 'info.nonDealerPts': 'Non banco: <b>{n}</b> (amico sconosciuto)',
@@ -73,8 +73,9 @@ I18N['it'] = {
   'fd.all3': '. ⚠ Le hai tutte e tre: chiamarla significa 1 contro 4!', 'fd.risk': '. ⚠ Ne hai {n}: potresti facilmente giocare tu la copia n. {m} e finire 1 contro 4',
   'btn.ok': 'OK', 'btn.close': 'Chiudi',
   'lt.title': 'Ultima presa', 'lt.win': '{p} ha preso {n} punti', 'kt.title': 'Monte', 'kt.pts': 'Punti nel monte: {n}',
-  'pl.title': 'Carte giocate in questa mano', 'pl.grid': 'Copie giocate di ogni carta (3 per carta; grigio = tutte giocate)', 'pl.tricks': 'Presa per presa',
+  'pl.title': "Cronologia delle giocate", 'pl.grid': 'Copie giocate di ogni carta (3 per carta; grigio = tutte giocate)', 'pl.tricks': 'Presa per presa',
   'pl.trickN': 'Presa {n}', 'pl.none': 'In questa mano non è ancora stata giocata nessuna carta.', 'pl.current': 'in corso', 'pl.pts': '{n} pt',
+  'pl.view': "Mostra:", 'pl.curOpt': "Questa mano (mano {n})", 'pl.handOpt': "Mano {n}",
   'setup.sub': '5 giocatori · 3 mazzi · monte di 7 carte', 'tab.local': 'Questo dispositivo', 'tab.host': 'Crea stanza', 'tab.join': 'Entra in stanza',
   'setup.humans': 'Giocatori umani:', 'setup.watch': '0 (guarda il computer)', 'setup.nHum': '{n}', 'setup.speed': 'Velocità del computer:',
   'spd.fast': 'Veloce', 'spd.mid': 'Media', 'spd.slow': 'Lenta', 'setup.seat': 'Posto {n}:', 'setup.lang': 'Lingua:',
@@ -118,7 +119,7 @@ I18N['it'] = {
     <li><b>Vittoria</b>: il primo giocatore che va oltre l’A vince la partita.</li>
     <li><b>Strategia (non è una regola)</b>: il banco spesso resta senza un seme scartando e chiama l’A di quel seme, quindi di solito si presume che il banco non abbia il seme dell’amico. Però non scartare troppi punti. Anche il computer gioca così, ma non sempre.</li>
     <li><b>Appunti</b>: durante il gioco ogni posto ha delle caselle "Manca". Clicca per segnare i semi che secondo te quel giocatore non ha più. Le vedi solo tu.</li>
-    <li><b>Carte giocate</b>: "Ultima presa" mostra la presa precedente; "Carte giocate" mostra tutte le carte giocate in questa mano, presa per presa.</li>
+    <li><b>Cronologia</b>: "Ultima presa" mostra la presa precedente; "Cronologia" mostra tutte le carte giocate in questa mano e in quelle precedenti, presa per presa.</li>
     <li><b>Gioco online</b>: una persona sceglie "Crea stanza" e riceve un codice; gli altri scelgono "Entra in stanza" sui loro dispositivi. L’host deve tenere la pagina aperta. Se qualcuno si disconnette, gioca il computer finché non rientra con lo stesso nome.</li>
   </ul>`
 };

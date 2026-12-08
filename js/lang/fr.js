@@ -45,7 +45,7 @@ I18N['fr'] = {
   'end.waitHost': 'En attente d’une nouvelle partie lancée par l’hôte…',
   'role.dealer': 'Preneur', 'role.friend': 'Ami', 'role.def': 'Défense',
   'hint.auto': 'Aide : sélection auto', 'hint.must': 'Aide : obligatoires seulement', 'hint.off': 'Aide : non',
-  'btn.last': 'Dernier pli', 'btn.played': 'Cartes jouées', 'btn.kitty': 'Chien', 'btn.rules': 'Règles', 'btn.new': 'Nouvelle partie',
+  'btn.last': 'Dernier pli', 'btn.played': "Historique", 'btn.kitty': 'Chien', 'btn.rules': 'Règles', 'btn.new': 'Nouvelle partie',
   'info.hand': 'Donne {n}', 'info.dealer': 'Preneur : {x}', 'info.undecided': 'non décidé', 'info.level': 'Niveau : <b>{lv}</b>',
   'info.trump': 'Atout : <b>{x}</b>', 'info.friend': a => `Ami : la ${frOrd(a.n)} ${a.c}`, 'info.dealerSelf': 'le preneur lui-même (1 contre 4)',
   'info.seen': ' ({n} jouée(s))', 'info.defPts': 'Défense : <b>{n}</b>', 'info.nonDealerPts': 'Hors preneur : <b>{n}</b> (ami inconnu)',
@@ -74,8 +74,9 @@ I18N['fr'] = {
   'fd.all3': '. ⚠ Vous avez les trois : l’appeler signifie 1 contre 4 !', 'fd.risk': '. ⚠ Vous en avez {n}, vous pourriez facilement jouer vous-même la copie n° {m} et finir à 1 contre 4',
   'btn.ok': 'OK', 'btn.close': 'Fermer',
   'lt.title': 'Dernier pli', 'lt.win': '{p} a gagné {n} points', 'kt.title': 'Chien', 'kt.pts': 'Points du chien : {n}',
-  'pl.title': 'Cartes jouées dans cette donne', 'pl.grid': 'Copies jouées de chaque carte (3 de chaque ; gris = toutes jouées)', 'pl.tricks': 'Pli par pli',
+  'pl.title': "Historique des plis", 'pl.grid': 'Copies jouées de chaque carte (3 de chaque ; gris = toutes jouées)', 'pl.tricks': 'Pli par pli',
   'pl.trickN': 'Pli {n}', 'pl.none': 'Aucune carte n’a encore été jouée dans cette donne.', 'pl.current': 'en cours', 'pl.pts': '{n} pts',
+  'pl.view': "Afficher :", 'pl.curOpt': "Cette donne (donne {n})", 'pl.handOpt': "Donne {n}",
   'setup.sub': '5 joueurs · 3 jeux · chien de 7 cartes', 'tab.local': 'Cet appareil', 'tab.host': 'Créer un salon', 'tab.join': 'Rejoindre',
   'setup.humans': 'Joueurs humains :', 'setup.watch': '0 (regarder l’ordinateur)', 'setup.nHum': '{n}', 'setup.speed': 'Vitesse de l’ordinateur :',
   'spd.fast': 'Rapide', 'spd.mid': 'Moyenne', 'spd.slow': 'Lente', 'setup.seat': 'Place {n} :', 'setup.lang': 'Langue :',
@@ -119,7 +120,7 @@ I18N['fr'] = {
     <li><b>Victoire</b> : le premier joueur à dépasser l’as gagne la partie.</li>
     <li><b>Stratégie (pas une règle)</b> : le preneur se fait souvent une coupe en écartant et appelle l’as de cette couleur, on suppose donc souvent qu’il n’a plus la couleur de l’ami. Mais n’écartez pas trop de points. L’ordinateur joue aussi ainsi, mais pas toujours.</li>
     <li><b>Notes</b> : pendant le jeu, chaque place a de petites cases « Coupe ». Cliquez pour noter les couleurs qu’un joueur n’a plus selon vous. Vous seul les voyez.</li>
-    <li><b>Cartes jouées</b> : « Dernier pli » montre le pli précédent ; « Cartes jouées » montre toutes les cartes de la donne, pli par pli.</li>
+    <li><b>Historique</b> : « Dernier pli » montre le pli précédent ; « Historique » montre toutes les cartes jouées dans cette donne et les précédentes, pli par pli.</li>
     <li><b>Jeu en ligne</b> : une personne choisit « Créer un salon » et obtient un code ; les autres choisissent « Rejoindre » sur leurs appareils. L’hôte doit garder la page ouverte. Si quelqu’un se déconnecte, l’ordinateur joue pour lui jusqu’à son retour avec le même nom.</li>
   </ul>`
 };

@@ -44,7 +44,7 @@ I18N['de'] = {
   'end.waitHost': 'Warte, bis der Gastgeber ein neues Spiel startet…',
   'role.dealer': 'Geber', 'role.friend': 'Freund', 'role.def': 'Gegner',
   'hint.auto': 'Hilfe: automatisch', 'hint.must': 'Hilfe: nur Pflicht', 'hint.off': 'Hilfe: aus',
-  'btn.last': 'Letzter Stich', 'btn.played': 'Gespielte Karten', 'btn.kitty': 'Skat', 'btn.rules': 'Regeln', 'btn.new': 'Neues Spiel',
+  'btn.last': 'Letzter Stich', 'btn.played': "Verlauf", 'btn.kitty': 'Skat', 'btn.rules': 'Regeln', 'btn.new': 'Neues Spiel',
   'info.hand': 'Runde {n}', 'info.dealer': 'Geber: {x}', 'info.undecided': 'offen', 'info.level': 'Stufe: <b>{lv}</b>',
   'info.trump': 'Trumpf: <b>{x}</b>', 'info.friend': 'Freund: das {n}. {c}', 'info.dealerSelf': 'der Geber selbst (1 gegen 4)',
   'info.seen': ' ({n} gespielt)', 'info.defPts': 'Gegner: <b>{n}</b>', 'info.nonDealerPts': 'Nicht-Geber: <b>{n}</b> (Freund unbekannt)',
@@ -73,8 +73,9 @@ I18N['de'] = {
   'fd.all3': '. ⚠ Du hast alle drei, das bedeutet 1 gegen 4!', 'fd.risk': '. ⚠ Du hast {n}, du könntest leicht selbst das Exemplar Nr. {m} spielen und bei 1 gegen 4 landen',
   'btn.ok': 'OK', 'btn.close': 'Schließen',
   'lt.title': 'Letzter Stich', 'lt.win': '{p} hat {n} Punkte gewonnen', 'kt.title': 'Skat', 'kt.pts': 'Punkte im Skat: {n}',
-  'pl.title': 'Gespielte Karten dieser Runde', 'pl.grid': 'Gespielte Exemplare jeder Karte (je 3; grau = alle gespielt)', 'pl.tricks': 'Stich für Stich',
+  'pl.title': "Spielverlauf", 'pl.grid': 'Gespielte Exemplare jeder Karte (je 3; grau = alle gespielt)', 'pl.tricks': 'Stich für Stich',
   'pl.trickN': 'Stich {n}', 'pl.none': 'In dieser Runde wurde noch keine Karte gespielt.', 'pl.current': 'läuft', 'pl.pts': '{n} P.',
+  'pl.view': "Anzeigen:", 'pl.curOpt': "Diese Runde (Runde {n})", 'pl.handOpt': "Runde {n}",
   'setup.sub': '5 Spieler · 3 Kartenspiele · 7 Karten im Skat', 'tab.local': 'Dieses Gerät', 'tab.host': 'Raum öffnen', 'tab.join': 'Raum beitreten',
   'setup.humans': 'Menschliche Spieler:', 'setup.watch': '0 (Computer zuschauen)', 'setup.nHum': '{n}', 'setup.speed': 'Computer-Tempo:',
   'spd.fast': 'Schnell', 'spd.mid': 'Mittel', 'spd.slow': 'Langsam', 'setup.seat': 'Platz {n}:', 'setup.lang': 'Sprache:',
@@ -118,7 +119,7 @@ I18N['de'] = {
     <li><b>Sieg</b>: Wer als Erster über A hinauskommt, gewinnt das Spiel.</li>
     <li><b>Taktik (keine Regel)</b>: Geber machen beim Drücken oft eine Farbe blank und rufen das A dieser Farbe, daher nimmt man meist an, dass der Geber in der Freundesfarbe blank ist. Drück aber nicht zu viele Punkte. Der Computer spielt auch so, aber nicht immer.</li>
     <li><b>Notizen</b>: Während des Spiels hat jeder Platz kleine „Blank“-Kästchen. Klicke, um zu markieren, in welchen Farben ein Spieler deiner Meinung nach blank ist. Nur du siehst sie.</li>
-    <li><b>Gespielte Karten</b>: „Letzter Stich“ zeigt den vorigen Stich; „Gespielte Karten“ zeigt alle Karten dieser Runde, Stich für Stich.</li>
+    <li><b>Verlauf</b>: „Letzter Stich“ zeigt den vorigen Stich; „Verlauf“ zeigt alle gespielten Karten dieser und früherer Runden, Stich für Stich.</li>
     <li><b>Online spielen</b>: Eine Person wählt „Raum öffnen“ und bekommt einen Code; die anderen wählen auf ihren Geräten „Raum beitreten“. Der Gastgeber muss die Seite offen lassen. Verliert jemand die Verbindung, spielt der Computer, bis er mit demselben Namen zurückkommt.</li>
   </ul>`
 };

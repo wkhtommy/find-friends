@@ -45,7 +45,7 @@ I18N['en-US'] = {
   'end.waitHost': 'Waiting for the host to start a new match…',
   'role.dealer': 'Dealer', 'role.friend': 'Friend', 'role.def': 'Opp.',
   'hint.auto': 'Hints: auto-select', 'hint.must': 'Hints: must-play only', 'hint.off': 'Hints: off',
-  'btn.last': 'Last trick', 'btn.played': 'Cards played', 'btn.kitty': 'Kitty', 'btn.rules': 'Rules', 'btn.new': 'New game',
+  'btn.last': 'Last trick', 'btn.played': "Play history", 'btn.kitty': 'Kitty', 'btn.rules': 'Rules', 'btn.new': 'New game',
   'info.hand': 'Hand {n}', 'info.dealer': 'Dealer: {x}', 'info.undecided': 'not decided', 'info.level': 'Level: <b>{lv}</b>',
   'info.trump': 'Trump: <b>{x}</b>', 'info.friend': a => `Friend: the ${enOrd(a.n)} ${a.c}`, 'info.dealerSelf': 'the dealer (1 vs 4)',
   'info.seen': ' ({n} played)', 'info.defPts': 'Opponents: <b>{n}</b>', 'info.nonDealerPts': 'Non-dealers: <b>{n}</b> (friend unknown)',
@@ -74,8 +74,9 @@ I18N['en-US'] = {
   'fd.all3': '. ⚠ You have all three, so calling it means 1 vs 4!', 'fd.risk': '. ⚠ You hold {n}, so you could easily play copy no. {m} yourself and end up 1 vs 4',
   'btn.ok': 'OK', 'btn.close': 'Close',
   'lt.title': 'Last trick', 'lt.win': '{p} won {n} points', 'kt.title': 'Kitty', 'kt.pts': 'Kitty points: {n}',
-  'pl.title': 'Cards played this hand', 'pl.grid': 'Copies played of each card (3 of each; grey = all played)', 'pl.tricks': 'Trick by trick',
+  'pl.title': "Play history", 'pl.grid': 'Copies played of each card (3 of each; grey = all played)', 'pl.tricks': 'Trick by trick',
   'pl.trickN': 'Trick {n}', 'pl.none': 'No cards have been played yet this hand.', 'pl.current': 'in progress', 'pl.pts': '{n} pts',
+  'pl.view': "Show:", 'pl.curOpt': "This hand (hand {n})", 'pl.handOpt': "Hand {n}",
   'setup.sub': '5 players · 3 decks · 7-card kitty', 'tab.local': 'This device', 'tab.host': 'Host online', 'tab.join': 'Join a room',
   'setup.humans': 'Human players:', 'setup.watch': '0 (watch the computers)', 'setup.nHum': '{n}', 'setup.speed': 'Computer speed:',
   'spd.fast': 'Fast', 'spd.mid': 'Medium', 'spd.slow': 'Slow', 'setup.seat': 'Seat {n}:', 'setup.lang': 'Language:',
@@ -119,7 +120,7 @@ I18N['en-US'] = {
     <li><b>Winning</b>: the first player to go past A wins the match.</li>
     <li><b>Strategy (not a rule)</b>: dealers often void a suit when burying and call that suit's A, so players tend to assume the dealer is void in the friend suit. Don't bury too many points, though. The computer plays like this too, but not every time.</li>
     <li><b>Notes</b>: during play, each seat has small "Void" boxes. Click to mark which suits you think that player is out of. They are only for you.</li>
-    <li><b>Cards played</b>: "Last trick" shows the previous trick; "Cards played" shows every card played this hand, trick by trick.</li>
+    <li><b>Play history</b>: "Last trick" shows the previous trick; "Play history" shows every card played in this hand and in earlier hands, trick by trick.</li>
     <li><b>Online play</b>: one person chooses "Host online" to get a room code; the others choose "Join a room" on their own devices. The host must keep the page open. If someone disconnects, the computer plays for them until they rejoin with the same name.</li>
   </ul>`
 };

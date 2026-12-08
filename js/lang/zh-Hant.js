@@ -50,7 +50,7 @@ I18N['zh-Hant'] = {
   'role.dealer': '莊', 'role.friend': '朋友', 'role.def': '閒',
   // 頂部
   'hint.auto': '提示：自動選牌', 'hint.must': '提示：只標必出', 'hint.off': '提示：關',
-  'btn.last': '上一輪', 'btn.played': '出過的牌', 'btn.kitty': '底牌', 'btn.rules': '規則', 'btn.new': '新遊戲',
+  'btn.last': '上一輪', 'btn.played': "出牌紀錄", 'btn.kitty': '底牌', 'btn.rules': '規則', 'btn.new': '新遊戲',
   'info.hand': '第 {n} 局', 'info.dealer': '莊家：{x}', 'info.undecided': '未定', 'info.level': '打：<b>{lv}</b>',
   'info.trump': '主：<b>{x}</b>', 'info.friend': '朋友：第 {n} 張 {c}', 'info.dealerSelf': '莊家自己（1 打 4）',
   'info.seen': '（已出 {n} 張）', 'info.defPts': '閒家得分：<b>{n}</b>', 'info.nonDealerPts': '非莊家得分：<b>{n}</b>（朋友未現身）',
@@ -82,8 +82,9 @@ I18N['zh-Hant'] = {
   'fd.all3': '。⚠ 三張都在你這裡，叫這張等於 1 打 4！', 'fd.risk': '。⚠ 你自己有 {n} 張，很容易自己出到第 {m} 張變成 1 打 4',
   'btn.ok': '確定', 'btn.close': '關閉',
   'lt.title': '上一輪', 'lt.win': '{p} 贏，得 {n} 分', 'kt.title': '底牌', 'kt.pts': '底牌分：{n}',
-  'pl.title': '本局出過的牌', 'pl.grid': '每種牌已出張數（每種共 3 張；灰色＝已出完）', 'pl.tricks': '逐輪記錄',
+  'pl.title': "出牌紀錄", 'pl.grid': '每種牌已出張數（每種共 3 張；灰色＝已出完）', 'pl.tricks': '逐輪記錄',
   'pl.trickN': '第 {n} 輪', 'pl.none': '這一局還沒有出牌。', 'pl.current': '進行中', 'pl.pts': '{n} 分',
+  'pl.view': "查看：", 'pl.curOpt': "本局（第 {n} 局）", 'pl.handOpt': "第 {n} 局",
   // 開始畫面
   'setup.sub': '五人 · 三副牌 · 七張底', 'tab.local': '本機玩', 'tab.host': '網上開房', 'tab.join': '加入房間',
   'setup.humans': '真人玩家：', 'setup.watch': '0（觀看電腦玩）', 'setup.nHum': '{n} 人', 'setup.speed': '電腦速度：',
@@ -130,7 +131,7 @@ I18N['zh-Hant'] = {
     <li><b>勝出</b>：第一個打過 A 的玩家贏得整場。</li>
     <li><b>策略（不是規則）</b>：莊家通常扣底時盡量絕一門，再叫該門的 A 做朋友，所以大家會估計莊家絕了叫朋友那一門；但也不要扣太多分。電腦也會這樣打，但不一定每次都這樣。</li>
     <li><b>筆記</b>：出牌期間每個座位下面有「絕門」小格，點一下就打交叉，純粹給你自己記錄誰絕了哪一門。</li>
-    <li><b>出過的牌</b>：右上角「上一輪」看上一輪；「出過的牌」看本局所有已出的牌和逐輪記錄。</li>
+    <li><b>出牌紀錄</b>：右上角「上一輪」看上一輪；「出牌紀錄」看本局和之前每一局出過的所有牌，以及逐輪記錄。</li>
     <li><b>網上玩</b>：一人選「網上開房」取得房間碼，其他人在自己的裝置選「加入房間」。開房的裝置是主機，不要關閉網頁。有人斷線時電腦會代打，用同一個名字再加入即可接回。</li>
   </ul>`
 };

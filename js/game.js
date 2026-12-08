@@ -6,7 +6,7 @@ const G = {
   token: 0, players: [], log: [], phase: 'setup', sel: new Set(), viewer: 0, humanCount: 1,
   friend: { card: null, n: 1, seen: 0, player: null, resolved: false },
   trick: { plays: [], lead: null }, ctx: { trumpSuit: null, level: 2 }, kitty: [], team: [],
-  played: new Map(), voids: [], handNo: 0, dealer: null, cfg: null
+  played: new Map(), voids: [], handNo: 0, dealer: null, cfg: null, history: []
 };
 const $ = s => document.querySelector(s);
 const rand = n => Math.floor(Math.random() * n);
@@ -57,8 +57,8 @@ function newMatch(cfg) {
   G.humanCount = G.players.filter(p => p.human).length;
   G.hotseat = NET.mode === 'local' && G.humanCount > 1;   // 多人輪流用同一部機
   G.viewer = NET.mode === 'host' ? NET.hostSeat : Math.max(0, G.players.findIndex(p => p.human));
-  G.dealer = null; G.handNo = 0; G.log = []; G.matchOver = false; G.stepSeq = 0; $('#log').innerHTML = '';
-  if (NET.mode === 'host') netBroadcast({ t: 'logAll', list: [] });
+  G.dealer = null; G.handNo = 0; G.log = []; G.history = []; G.lastTrick = null; G.matchOver = false; G.stepSeq = 0; $('#log').innerHTML = '';
+  if (NET.mode === 'host') { netBroadcast({ t: 'logAll', list: [] }); netBroadcast({ t: 'histAll', list: [] }); }
   hideModal();
   log('log.newMatch');
   startHand();
@@ -78,7 +78,7 @@ function startHand() {
   G.trumpDecided = false;
   G.bid = null; G.bidPasses = 0;
   G.friend = { card: null, n: 1, seen: 0, player: null, resolved: false };
-  G.team = []; G.trick = { leader: null, plays: [], lead: null }; G.lastTrick = null;
+  G.team = []; G.trick = { leader: null, plays: [], lead: null };
   G.played = new Map(); G.voids = [0, 1, 2, 3, 4].map(() => new Set()); G.shown = [0, 1, 2, 3, 4].map(() => new Set()); G.susp = [0, 0, 0, 0, 0];
   G.notes = [0, 1, 2, 3, 4].map(() => [0, 1, 2, 3, 4].map(() => new Set()));
   G.must = new Set(); G.dimSuit = null; G.autoSel = false;
@@ -354,6 +354,10 @@ function endHand(lastW) {
     rows: G.players.map((pl, i) => ({ points: pl.points, before: before[i], after: pl.level })),
     kitty: sortHand(G.kitty, G.ctx)
   };
+  // 出牌紀錄：留低成局（之後可以喺「出牌紀錄」揀返睇）
+  const rec = { handNo: G.handNo, dealer: d, ctx: { ...G.ctx }, tricks: G.tricks, total };
+  G.history.push(rec);
+  if (NET.mode === 'host') netBroadcast({ t: 'hist', h: rec });
   G.endShown = true;
   render();
   showEndModal();
@@ -603,7 +607,7 @@ function renderInfo() {
   const dealerView = G.viewer === G.dealer && (!G.hotseat || G.awaiting === G.viewer);
   $('#btnKitty').style.display = (G.phase === 'play' && dealerView && G.players[G.viewer].human) || G.phase === 'handEnd' ? '' : 'none';
   $('#btnLast').disabled = !G.lastTrick;
-  $('#btnPlayed').disabled = !(G.phase === 'play' || G.phase === 'handEnd');
+  $('#btnPlayed').disabled = !(G.phase === 'play' || (G.history && G.history.length));
 }
 function notesVisible() {
   return G.phase === 'play' && G.players[G.viewer] && G.players[G.viewer].human && (!G.hotseat || G.awaiting === G.viewer);
@@ -942,11 +946,24 @@ function showSetup(tab, draft) {
 }
 
 /* ================= 本局出過的牌 ================= */
-function showPlayed() {
-  if (!(G.phase === 'play' || G.phase === 'handEnd')) return;
-  const ctx = G.ctx;
-  const tricks = (G.tricks || []).map((tr, i) => ({ ...tr, no: i + 1 }));
-  if (G.phase === 'play' && G.trick.plays.length) tricks.push({ plays: G.trick.plays, winner: null, pts: 0, no: tricks.length + 1, cur: true });
+// 出牌紀錄：本局（進行中）同之前每一局；sel = 'cur' 或者 G.history 嘅 index
+function playRecords() {
+  const out = [];
+  if (G.phase === 'play') {
+    const tricks = (G.tricks || []).slice();
+    if (G.trick.plays.length) tricks.push({ plays: G.trick.plays, winner: null, pts: 0, cur: true });
+    out.push({ key: 'cur', label: t('pl.curOpt', { n: G.handNo }), rec: { handNo: G.handNo, dealer: G.dealer, ctx: G.ctx, tricks } });
+  }
+  (G.history || []).forEach((h, i) => out.push({ key: String(i), label: t('pl.handOpt', { n: h.handNo }), rec: h }));
+  // 最新嘅排最前
+  return [out[0] && out[0].key === 'cur' ? out[0] : null, ...out.filter(o => o.key !== 'cur').reverse()].filter(Boolean);
+}
+function showPlayed(sel) {
+  const recs = playRecords();
+  if (!recs.length) return;
+  const pick = recs.find(o => o.key === sel) || recs[0];
+  const R = pick.rec, ctx = R.ctx;
+  const tricks = R.tricks.map((tr, i) => ({ ...tr, no: i + 1 }));
   const cnt = new Map();
   tricks.forEach(tr => tr.plays.forEach(pl => pl.cards.forEach(c => { const k = cardKey(c); cnt.set(k, (cnt.get(k) || 0) + 1); })));
   const cell = c => {
@@ -963,10 +980,18 @@ function showPlayed() {
     const plays = tr.plays.map(pl => `<div class="pp${pl.player === tr.winner ? ' win' : ''}"><span class="ppn">${nm(pl.player)}${pl.player === tr.winner ? ' 👑' : ''}</span> ${cardsHTML(pl.cards)}</div>`).join('');
     return `<div class="ptrick"><div class="pth">${head}</div>${plays}</div>`;
   }).join('');
+  const chips = [];
+  if (R.dealer != null) chips.push(t('info.dealer', { x: nm(R.dealer) }));
+  chips.push(t('info.level', { lv: levelText(ctx.level) }), t('info.trump', { x: trumpText(ctx.trumpSuit) }));
+  if (R.total != null) chips.push(t('info.defPts', { n: R.total }));
+  const opts = recs.map(o => `<option value="${o.key}" ${o === pick ? 'selected' : ''}>${o.label}</option>`).join('');
   showModal(`<h2>${t('pl.title')}</h2>
+    <div class="frow">${t('pl.view')} <select id="plSel">${opts}</select></div>
+    <p>${chips.map(c => `<span class="chip">${c}</span>`).join(' ')}</p>
     <p class="dim">${t('pl.grid')}</p>${grid}<div class="pjks">${jk}</div>
     <h3>${t('pl.tricks')}</h3>${list || `<p class="dim">${t('pl.none')}</p>`}
-    <div class="btnrow"><button id="mClose">${t('btn.close')}</button></div>`, showPlayed);
+    <div class="btnrow"><button id="mClose">${t('btn.close')}</button></div>`, () => showPlayed(pick.key));
+  $('#plSel').onchange = e => showPlayed(e.target.value);
   $('#mClose').onclick = closeInfoModal;
 }
 
@@ -993,7 +1018,7 @@ function setLang(l) {
 /* ================= 啟動 ================= */
 window.addEventListener('load', () => {
   $('#btnLast').onclick = showLastTrick;
-  $('#btnPlayed').onclick = showPlayed;
+  $('#btnPlayed').onclick = () => showPlayed();
   $('#btnKitty').onclick = showKitty;
   $('#btnRules').onclick = showRules;
   G.hintMode = localStorage.getItem('zpy_hint') || 'auto';

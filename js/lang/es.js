@@ -44,7 +44,7 @@ I18N['es'] = {
   'end.waitHost': 'Esperando a que el anfitrión empiece otra partida…',
   'role.dealer': 'Banca', 'role.friend': 'Amigo', 'role.def': 'Rival',
   'hint.auto': 'Ayuda: selección automática', 'hint.must': 'Ayuda: solo obligatorias', 'hint.off': 'Ayuda: no',
-  'btn.last': 'Última baza', 'btn.played': 'Cartas jugadas', 'btn.kitty': 'Fondo', 'btn.rules': 'Reglas', 'btn.new': 'Nueva partida',
+  'btn.last': 'Última baza', 'btn.played': "Historial", 'btn.kitty': 'Fondo', 'btn.rules': 'Reglas', 'btn.new': 'Nueva partida',
   'info.hand': 'Mano {n}', 'info.dealer': 'Banca: {x}', 'info.undecided': 'sin decidir', 'info.level': 'Nivel: <b>{lv}</b>',
   'info.trump': 'Triunfo: <b>{x}</b>', 'info.friend': 'Amigo: la {n}.ª {c}', 'info.dealerSelf': 'la propia banca (1 contra 4)',
   'info.seen': ' ({n} jugadas)', 'info.defPts': 'Rivales: <b>{n}</b>', 'info.nonDealerPts': 'Sin banca: <b>{n}</b> (amigo desconocido)',
@@ -73,8 +73,9 @@ I18N['es'] = {
   'fd.all3': '. ⚠ Tienes las tres: pedirla significa 1 contra 4', 'fd.risk': '. ⚠ Tienes {n}, así que podrías jugar tú la copia n.º {m} y quedarte 1 contra 4',
   'btn.ok': 'Aceptar', 'btn.close': 'Cerrar',
   'lt.title': 'Última baza', 'lt.win': '{p} ganó {n} puntos', 'kt.title': 'Fondo', 'kt.pts': 'Puntos del fondo: {n}',
-  'pl.title': 'Cartas jugadas en esta mano', 'pl.grid': 'Copias jugadas de cada carta (3 de cada una; gris = todas jugadas)', 'pl.tricks': 'Baza a baza',
+  'pl.title': "Historial de jugadas", 'pl.grid': 'Copias jugadas de cada carta (3 de cada una; gris = todas jugadas)', 'pl.tricks': 'Baza a baza',
   'pl.trickN': 'Baza {n}', 'pl.none': 'Todavía no se ha jugado ninguna carta en esta mano.', 'pl.current': 'en curso', 'pl.pts': '{n} ptos.',
+  'pl.view': "Ver:", 'pl.curOpt': "Esta mano (mano {n})", 'pl.handOpt': "Mano {n}",
   'setup.sub': '5 jugadores · 3 barajas · fondo de 7 cartas', 'tab.local': 'Este dispositivo', 'tab.host': 'Crear sala', 'tab.join': 'Unirse a sala',
   'setup.humans': 'Jugadores humanos:', 'setup.watch': '0 (ver jugar al ordenador)', 'setup.nHum': '{n}', 'setup.speed': 'Velocidad del ordenador:',
   'spd.fast': 'Rápida', 'spd.mid': 'Media', 'spd.slow': 'Lenta', 'setup.seat': 'Asiento {n}:', 'setup.lang': 'Idioma:',
@@ -118,7 +119,7 @@ I18N['es'] = {
     <li><b>Ganar</b>: el primer jugador que pasa del A gana la partida.</li>
     <li><b>Estrategia (no es regla)</b>: la banca suele quedarse sin un palo al enterrar y pedir el A de ese palo, así que se suele suponer que la banca no tiene el palo del amigo. Eso sí, no entierres demasiados puntos. El ordenador también juega así, aunque no siempre.</li>
     <li><b>Notas</b>: durante el juego, cada asiento tiene casillas de "Fallo". Pulsa para marcar de qué palos crees que no tiene ese jugador. Solo las ves tú.</li>
-    <li><b>Cartas jugadas</b>: "Última baza" muestra la baza anterior; "Cartas jugadas" muestra todas las cartas de esta mano, baza a baza.</li>
+    <li><b>Historial</b>: "Última baza" muestra la baza anterior; "Historial" muestra todas las cartas jugadas en esta mano y en las anteriores, baza a baza.</li>
     <li><b>Jugar en línea</b>: una persona elige "Crear sala" y recibe un código; las demás eligen "Unirse a sala" en sus dispositivos. El anfitrión debe mantener la página abierta. Si alguien se desconecta, el ordenador juega por él hasta que vuelva con el mismo nombre.</li>
   </ul>`
 };

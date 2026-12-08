@@ -103,8 +103,35 @@ Dealers often void a suit when burying and then call that suit's A, so players t
 - **Hints** (top right): choose "auto-select" (a suggestion is pre-selected), "must-play only", or "off".
 - **Notes**: during play, each seat has small "Void" boxes. Click to mark which suits you think that player is out of. They are only for you.
 - **Last trick** and **Kitty** (only the dealer can see it): buttons at the top right.
-- **Cards played**: how many copies of each card have been played this hand (3 of each; a card turns grey once all are out), plus a trick-by-trick record of who played what, who won and how many points.
+- **Play history**: every card played in this hand or any earlier hand of the match (pick the hand from a menu). It shows how many copies of each card have been played (3 of each; a card turns grey once all are out), plus a trick-by-trick record of who played what, who won and how many points.
 - **Language**: choose at the top right or on the start screen. Online, each player can use their own language.
+
+## How the computer plays
+
+The computer players follow strategies, not fixed rules. Most decisions have some randomness, so they don't play the same way every time.
+
+**When leading**
+- It counts the cards already played to work out which of its cards are certain to be highest. It often **throws** several sure winners of one suit together (e.g. AA plus 1010 once every K, Q and J is out), but not every time.
+- It prefers to lead **side-suit triples, tractors and mixed tractors**. Others need the same combination in one hand to beat them, and they force opponents to break their pairs.
+- It doesn't rush to play its top trumps or jokers. It often holds them for later, and splits joker pairs and triples to play them one at a time.
+
+**When following**
+- It tries to keep pairs and triples, especially big pairs, trump pairs and pairs that could become a tractor. It sometimes gives away 5 points rather than break a pair.
+- But it is not a fixed rule: it sometimes breaks a small pair (e.g. 33) to keep a big single.
+- In a **long** side suit it keeps combinations and point cards for later. In a **short** side suit it is more willing to break pairs, and when its teammate is winning it gives away points from short suits first.
+
+**As the dealer**
+- When burying, it usually voids one side suit and then calls that suit's A as the friend. If that suit holds a tractor, mixed tractor or triple, it looks at another suit instead. It also avoids burying too many points.
+
+**As the friend**
+- Holding the friend card doesn't mean jumping out straight away. Like a real player, it may collect points first and watch the score:
+  - With a good hand (many trumps, jokers and level cards) it tends to jump out and help the dealer.
+  - If the opponents already have many points and the dealer's side looks unlikely to hold, it stays quiet and plays with the opponents.
+  - When the score is close it may hold back, so nobody levels up and at least it doesn't lose.
+- Once revealed, it helps the dealer win as many points as possible and keeps the other three down, leading As and strong combinations early.
+
+**Guessing the teams**
+- Until the friend appears, each computer guesses who the friend is from how people play (for example, who gives points to the dealer's tricks).
 
 ## Playing together online
 
@@ -224,8 +251,35 @@ Notes:
 - **提示**：右上角可以選「自動選牌」（預先選好建議）、「只標必出」或「關」。
 - **筆記**：出牌期間每個座位下方有「絕門」小格，點一下就會標記，純粹供你自己記錄誰絕了哪一門。
 - **上一輪**、**底牌**（只有莊家看得到）：右上角的按鈕。
-- **出過的牌**：查看本局每種牌已出了多少張（每種 3 張，出完會變灰），以及逐輪記錄（誰出了甚麼、誰贏、得多少分）。
+- **出牌紀錄**：查看本局或之前任何一局出過的所有牌（可在選單揀選哪一局），包括每種牌已出了多少張（每種 3 張，出完會變灰），以及逐輪記錄（誰出了甚麼、誰贏、得多少分）。
 - **語言**：在右上角或開始畫面選擇 繁體中文、简体中文、English (US)、English (UK)、Español、Français、Deutsch、Italiano。網上玩時每人可以使用自己的語言。
+
+## 電腦怎樣打
+
+電腦玩家按策略出牌，而不是死規則。大部分決定都帶有隨機成分，所以每次打法不一定一樣。
+
+**首家出牌**
+- 會根據已出過的牌，計算哪些牌肯定最大。同一門有幾組肯定最大的牌時，多數會一起**甩牌**（例如 K、Q、J 出完後的 AA＋1010），但不是每次都甩。
+- 優先出**副牌的三條、拖拉機、混合拖拉機**：其他人要在同一人手上有同款牌型才打得贏，又可以迫對手拆對。
+- 最大的主牌和王不會急着打，多數留作後手；一對或三張王有時會拆開一張張打。
+
+**跟牌**
+- 盡量保留對子和三條，尤其是大對、主牌對子和可以連成拖拉機的對子；有時寧願送 5 分也保留一對。
+- 但不是死規則：有時會拆細對（例如 33），留住大單張。
+- **長的副牌**會保留組合和分數牌遲些用；**短的副牌**較肯拆對，隊友贏緊時會先墊短門的分給隊友。
+
+**做莊家**
+- 扣底時通常絕一門副牌，再叫那一門的 A 做朋友。如果那一門有拖拉機、混合拖拉機或三條，就會改為考慮另一門；也會避免扣太多分。
+
+**做朋友**
+- 手上有朋友牌不一定立即跳出來，會像真人一樣先拿分、看比分：
+  - 牌好（主牌、王、級牌多）→ 傾向跳出來幫莊家。
+  - 閒家已拿了很多分、莊家方很難守住 → 不跳，留在閒家一起贏。
+  - 比分接近時也可能不跳：大家都不升級，至少不會輸。
+- 現身後會以幫莊家拿最多分為首要，壓制其餘三家，A 和好牌型會早點打。
+
+**估朋友**
+- 朋友現身前，每個電腦會按大家的出牌估計誰是朋友（例如誰把分墊給莊家贏的那一輪）。
 
 ## 網上一起玩的方法
 

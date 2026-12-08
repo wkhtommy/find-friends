@@ -139,6 +139,7 @@ function hostHello(conn, d) {
   G.humanCount = P.filter(x => x.human).length;
   netSend(conn, { t: 'welcome', seat: s, code: NET.code });
   netSend(conn, { t: 'logAll', list: G.log });
+  netSend(conn, { t: 'histAll', list: G.history });
   log('log.joined', { p: { p: s }, n: s + 1 });
   toastAll({ k: 'toast.joined', a: { p: { p: s } } });
   render();
@@ -234,7 +235,7 @@ function clientJoin(name, code) {
   netReset();
   code = String(code || '').trim().toUpperCase();
   NET.mode = 'client'; NET.lost = false; NET.name = name; NET.code = code;
-  G.phase = 'lobby'; G.players = []; G.handNo = 0;
+  G.phase = 'lobby'; G.players = []; G.handNo = 0; G.history = []; G.lastTrick = null;
   showModal(`<h2>${t('net.joining', { c: esc(code) })}</h2><p class="dim">${t('net.connHost')}</p><div class="btnrow"><button id="nBack" class="sec">${t('btn.cancel')}</button></div>`);
   $('#nBack').onclick = () => showSetup('join');
   const peer = new Peer();
@@ -270,6 +271,8 @@ function clientRecv(d) {
     case 'lobby': NET.lobbyNames = d.names; if (!NET.inGame && NET.seat != null) showClientLobby(); break;
     case 'logAll': G.log = (d.list || []).slice(-400); renderLog(); break;
     case 'log': if (d.e) addLog(d.e); break;
+    case 'histAll': G.history = d.list || []; break;
+    case 'hist': if (d.h) { G.history.push(d.h); render(); } break;
     case 'toast': if (d.e) toast(d.e); break;
     case 'err': G.msg = d.e || ''; renderActions(); break;
     case 'state':
