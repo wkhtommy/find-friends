@@ -114,6 +114,9 @@ The computer players follow strategies, not fixed rules. Most decisions have som
 **When leading**
 - It counts the cards already played to work out which of its cards are certain to be highest. It often **throws** several sure winners of one suit together (e.g. AA plus 1010 once every K, Q and J is out), but not every time.
 - It prefers to lead **side-suit triples, tractors and mixed tractors**. Others need the same combination in one hand to beat them, and they force opponents to break their pairs.
+- Early in a hand it assumes nobody is void in a side suit yet. If that suit also has an A (or another sure winner), it may lead the A first and the combination next, or **throw them together** (e.g. A + 7788, A + JJ1010, A + 555). If the throw fails, it only has to play the combination it would have led anyway.
+- When it has nothing good to lead and wants to pass the lead to a teammate (e.g. the friend to the dealer), it leads a small single in a suit that teammate is known to be **void** in, so they can trump it. It avoids suits the teammate can still follow. If the friend has no cards in the dealer's void suit, or the opponents are void there too, it leads a small single trump instead (the dealer usually holds the most trumps).
+- As a **defender** early in a hand, it mainly leads the suits the dealer still holds, so the dealer has to follow and can't trump. The exception is when it has strong combinations: then it tries to win the lead and play them.
 - It doesn't rush to play its top trumps or jokers. It often holds them for later, and splits joker pairs and triples to play them one at a time.
 
 **When following**
@@ -144,6 +147,7 @@ Notes:
 
 - **The host's device runs the game** in its browser. The host must keep the page open while playing (switching to another tab is fine, but may be a little slower).
 - If someone disconnects, the computer plays for them straight away. When they rejoin the same room with the **same name**, they get their seat back.
+  If the connection drops, the page reconnects automatically (it keeps trying for about a minute). If the host's link to the matchmaking server drops for a moment, the host re-registers the same room code automatically. The host must keep the page open: closing it ends the room.
 - Devices connect to each other directly (WebRTC), using the free public PeerJS server to find each other. Some company or school networks block this; if you can't connect, try mobile data.
 - The host's device can technically see everyone's cards, so this is best for playing with friends.
 
@@ -263,6 +267,9 @@ Notes:
 **首家出牌**
 - 會根據已出過的牌，計算哪些牌肯定最大。同一門有幾組肯定最大的牌時，多數會一起**甩牌**（例如 K、Q、J 出完後的 AA＋1010），但不是每次都甩。
 - 優先出**副牌的三條、拖拉機、混合拖拉機**：其他人要在同一人手上有同款牌型才打得贏，又可以迫對手拆對。
+- 開局時假設大家都未絕任何一門副牌。如果那一門同時有 A（或其他肯定最大的牌），可能會先打 A、下一手再出牌型，或者直接**一起甩**（例如 A＋7788、A＋JJ1010、A＋555）。甩不成功的話，只需要出那組牌型，本來也會出。
+- 沒有好牌打、想讓隊友上手時（例如朋友想讓莊家上手），會出隊友已**絕**那一門的細單張，讓隊友殺；不會出隊友明知未絕的那一門。如果朋友自己也沒有莊家絕了的那一門，或者對手也絕了那一門，就改為出一隻細單張主牌（莊家通常主牌最多）。
+- 做**閒家**時，開局主力打莊家未絕的那幾門，莊家要跟牌，不能殺。除非手上有好的組合牌，就會設法上手，打出自己的強牌。
 - 最大的主牌和王不會急着打，多數留作後手；一對或三張王有時會拆開一張張打。
 
 **跟牌**
@@ -293,5 +300,6 @@ Notes:
 
 - **開房的裝置是主機**，整局遊戲在它的瀏覽器中運行。遊戲期間主機不要關閉網頁（切換到其他分頁也可以，但可能會稍慢）。
 - 有人斷線時，電腦會立即代打。他用**同一個名字**再加入同一個房間，就會坐回原來的位置。
+  斷線後網頁會自動重新連線（大約一分鐘內會不斷再試）。主機和配對伺服器短暫斷線的話，也會自動用同一個房間碼重新登記。開房的人不可以關閉網頁，否則房間就會解散。
 - 連線是瀏覽器之間直接連接（WebRTC），配對使用 PeerJS 的免費公共伺服器。少數公司或學校網絡可能會封鎖，連不上的話可以改用手機數據。
 - 主機裝置在技術上可以看到所有人的牌，所以適合朋友之間玩。

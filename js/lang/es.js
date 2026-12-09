@@ -95,6 +95,7 @@ I18N['es'] = {
   'net.fileWarn': '⚠ Esta página se ha abierto como archivo (file://), así que nadie puede unirse. Tiene que estar en la web (p. ej., GitHub Pages).',
   'net.lobbyTip': 'Tus amigos abren la misma dirección → "Unirse a sala" → introducen el código. Los asientos vacíos los juega el ordenador; también se puede entrar con la partida empezada para sustituirlo. Los asientos se <b>asignan al azar</b> al empezar.',
   'net.close': 'Cerrar sala', 'net.start': 'Empezar ({n} humanos)', 'toast.copied': 'Enlace copiado',
+  'net.retrying': 'Reconectando (intento {n})…',
   'net.joining': 'Uniéndose a la sala {c}…', 'net.connHost': 'Conectando con el anfitrión', 'btn.cancel': 'Cancelar',
   'net.timeout': 'No se pudo contactar con la sala {c} (tiempo agotado). Revisa el código y que el anfitrión siga con la página abierta.',
   'net.noRoom': 'No se encuentra la sala {c}. Revisa el código y que el anfitrión siga con la página abierta.',

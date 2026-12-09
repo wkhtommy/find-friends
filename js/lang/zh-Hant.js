@@ -106,6 +106,7 @@ I18N['zh-Hant'] = {
   'net.fileWarn': '⚠ 現在是以檔案（file://）打開，朋友無法加入。要放到網上（例如 GitHub Pages）才可以。',
   'net.lobbyTip': '朋友打開同一個網址 → 選「加入房間」→ 輸入房間碼。空位由電腦玩；遊戲開始後也可以加入替代電腦。開始時會<b>隨機分配座位</b>。',
   'net.close': '解散房間', 'net.start': '開始遊戲（{n} 個真人）', 'toast.copied': '已複製連結',
+  'net.retrying': '正在重新連線（第 {n} 次）…',
   'net.joining': '正在加入房間 {c}…', 'net.connHost': '正在連接主機', 'btn.cancel': '取消',
   'net.timeout': '連不上房間 {c}（逾時）。請檢查房間碼，或主機是否仍然開著網頁。',
   'net.noRoom': '找不到房間 {c}。請檢查房間碼是否正確，或主機是否仍然開著網頁。',

@@ -95,6 +95,7 @@ I18N['it'] = {
   'net.fileWarn': '⚠ Questa pagina è stata aperta come file (file://), quindi nessuno può entrare. Deve essere sul web (ad es. GitHub Pages).',
   'net.lobbyTip': 'Gli amici aprono lo stesso indirizzo → "Entra in stanza" → inseriscono il codice. I posti vuoti li gioca il computer; si può entrare anche a partita iniziata per sostituirlo. I posti vengono <b>assegnati a caso</b> all’inizio.',
   'net.close': 'Chiudi stanza', 'net.start': 'Inizia ({n} umani)', 'toast.copied': 'Link copiato',
+  'net.retrying': 'Riconnessione (tentativo {n})…',
   'net.joining': 'Ingresso nella stanza {c}…', 'net.connHost': 'Connessione all’host', 'btn.cancel': 'Annulla',
   'net.timeout': 'Impossibile raggiungere la stanza {c} (tempo scaduto). Controlla il codice e che l’host abbia ancora la pagina aperta.',
   'net.noRoom': 'Stanza {c} non trovata. Controlla il codice e che l’host abbia ancora la pagina aperta.',

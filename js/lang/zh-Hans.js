@@ -95,6 +95,7 @@ I18N['zh-Hans'] = {
   'net.fileWarn': '⚠ 现在是以文件（file://）打开，朋友无法加入。要放到网上（例如 GitHub Pages）才可以。',
   'net.lobbyTip': '朋友打开同一个网址 → 选「加入房间」→ 输入房间码。空位由电脑玩；游戏开始后也可以加入替代电脑。开始时会<b>随机分配座位</b>。',
   'net.close': '解散房间', 'net.start': '开始游戏（{n} 个真人）', 'toast.copied': '已复制链接',
+  'net.retrying': '正在重新连接（第 {n} 次）…',
   'net.joining': '正在加入房间 {c}…', 'net.connHost': '正在连接主机', 'btn.cancel': '取消',
   'net.timeout': '连不上房间 {c}（超时）。请检查房间码，或主机是否仍然开着网页。',
   'net.noRoom': '找不到房间 {c}。请检查房间码是否正确，或主机是否仍然开着网页。',

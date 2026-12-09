@@ -11,7 +11,8 @@ const NET = {
   seatConn: [null, null, null, null, null], lobbyNames: [null, null, null, null, null],
   started: false, speed: 750, lastSeen: new Map(), queued: false, hostSeat: 0,
   // 客人
-  hostConn: null, seat: null, hostSeen: 0, lost: false, inGame: false, welcomeTimer: null
+  hostConn: null, seat: null, hostSeen: 0, lost: false, inGame: false, welcomeTimer: null, autoTimer: null,
+  opened: false, peerTry: 0
 };
 const PEER_PREFIX = 'zhaopengyou-hk-';
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -39,8 +40,8 @@ function netReset() {
   NET.lost = true;   // 等啲 close 事件唔好彈「斷線」
   const peer = NET.peer;
   setTimeout(() => { try { if (peer) peer.destroy(); } catch (e) { /* */ } }, 300);
-  clearTimeout(NET.welcomeTimer);
-  Object.assign(NET, {
+  clearTimeout(NET.welcomeTimer); clearTimeout(NET.autoTimer);
+  Object.assign(NET, { opened: false, peerTry: 0,
     mode: 'local', peer: null, code: null, seatConn: [null, null, null, null, null],
     lobbyNames: [null, null, null, null, null], started: false, lastSeen: new Map(), queued: false, hostSeat: 0,
     hostConn: null, seat: null, hostSeen: 0, inGame: false
@@ -71,17 +72,38 @@ function hostOpen(name, speed, tries = 0) {
   NET.code = newCode();
   G.phase = 'lobby';
   showModal(`<h2>${t('net.opening')}</h2><p class="dim">${t('net.signal')}</p>`);
+  hostPeer(tries);
+}
+// 主機喺配對伺服器登記（房間碼不變）。同伺服器斷咗線嘅話，已經連住嘅人照玩，
+// 但新人／斷線嘅朋友會搵唔到間房，所以要一直試住重連。
+function hostPeer(tries = 0) {
   const peer = new Peer(PEER_PREFIX + NET.code);
-  NET.peer = peer;
-  peer.on('open', () => { if (NET.peer === peer) showHostLobby(); });
+  NET.peer = peer; NET.peerTry = Date.now();
+  peer.on('open', () => {
+    if (NET.peer !== peer) return;
+    const first = !NET.opened;
+    NET.opened = true;
+    if (first) showHostLobby();
+  });
   peer.on('connection', conn => { if (NET.peer === peer) hostAccept(conn); });
-  peer.on('disconnected', () => { if (NET.peer === peer && !peer.destroyed) { try { peer.reconnect(); } catch (e) { /* */ } } });
+  peer.on('disconnected', () => { if (NET.peer === peer) setTimeout(hostKeepAlive, 1500); });
   peer.on('error', err => {
     if (NET.peer !== peer) return;
-    if (err.type === 'unavailable-id' && tries < 5) { hostOpen(name, speed, tries + 1); return; }
-    if (err.type === 'peer-unavailable' || err.type === 'network' && NET.started) return;
-    if (!NET.started) netFail({ k: 'net.openFail', a: { e: String(err.type) } });
+    if (NET.opened) return;   // 開咗房之後嘅錯誤（斷線、ID 未釋放等）交畀 hostKeepAlive 慢慢重試
+    if (err.type === 'unavailable-id' && tries < 5) { hostOpen(NET.name, NET.speed, tries + 1); return; }
+    if (err.type === 'peer-unavailable') return;
+    netFail({ k: 'net.openFail', a: { e: String(err.type) } });
   });
+}
+function hostKeepAlive() {
+  const peer = NET.peer;
+  if (NET.mode !== 'host' || !NET.opened || !peer || (peer.open && !peer.disconnected)) return;
+  const wait = Date.now() - NET.peerTry;
+  if (wait < 4000) return;
+  NET.peerTry = Date.now();
+  if (peer.destroyed) { hostPeer(); return; }
+  if (peer.disconnected) { try { peer.reconnect(); } catch (e) { /* */ } return; }
+  if (wait > 15000) { try { peer.disconnect(); } catch (e) { /* */ } }   // 卡住咗：斷開再重連
 }
 
 function hostAccept(conn) {
@@ -98,6 +120,7 @@ function hostRecv(conn, d) {
   if (d.t === 'ping') { netSend(conn, { t: 'pong' }); return; }
   if (d.t === 'pong') return;
   if (d.t === 'hello') { hostHello(conn, d); return; }
+  if (d.t === 'bye') { hostDrop(conn); try { conn.close(); } catch (e) { /* */ } return; }
   const seat = NET.seatConn.indexOf(conn);
   if (seat < 0 || !NET.started || d.t !== 'act' || !d.a || typeof d.a !== 'object') return;
   hostAct(seat, d.a);
@@ -128,6 +151,8 @@ function hostHello(conn, d) {
   let s = P.findIndex((pl, i) => i !== H && (pl.away || pl.remote) && pl.name === name);
   if (s < 0) s = P.findIndex((pl, i) => i !== H && pl.away);
   if (s < 0) s = P.findIndex((pl, i) => i !== H && !pl.human);
+  // 5 個都係真人：頂替一個已經冇反應嘅位（多數係同一個朋友換咗名重入）
+  if (s < 0) s = P.findIndex((pl, i) => i !== H && pl.remote && Date.now() - (NET.lastSeen.get(NET.seatConn[i]) || 0) > 12000);
   if (s < 0) { netSend(conn, { t: 'reject', e: { k: 'net.fullGame' } }); setTimeout(() => conn.close(), 800); return; }
   const old = NET.seatConn[s];
   if (old && old !== conn) { NET.seatConn[s] = null; try { old.close(); } catch (e) { /* */ } }
@@ -232,17 +257,25 @@ function netQueue() {
 }
 
 /* ================= 客人 ================= */
-function clientJoin(name, code) {
+// 之前成功入過呢間房（6 個鐘內）→ 搵唔到主機時會自動再試，唔會即刻放棄
+function knownRoom(code) {
+  try { const r = JSON.parse(localStorage.getItem('zpy_room') || 'null'); return !!r && r.code === code && Date.now() - r.at < 6 * 3600e3; } catch (e) { return false; }
+}
+function clientJoin(name, code, attempt = 0) {
   if (!peerReady()) return;
   netReset();
   code = String(code || '').trim().toUpperCase();
+  const retry = e => {
+    if (knownRoom(code) && attempt < 12) { NET.lost = true; NET.autoTimer = setTimeout(() => clientJoin(name, code, attempt + 1), 3000); return; }
+    netFail(e);
+  };
   NET.mode = 'client'; NET.lost = false; NET.name = name; NET.code = code;
   G.phase = 'lobby'; G.players = []; G.handNo = 0; G.history = []; G.lastTrick = null; G.histOn = undefined;
-  showModal(`<h2>${t('net.joining', { c: esc(code) })}</h2><p class="dim">${t('net.connHost')}</p><div class="btnrow"><button id="nBack" class="sec">${t('btn.cancel')}</button></div>`);
+  showModal(`<h2>${t('net.joining', { c: esc(code) })}</h2><p class="dim">${attempt ? t('net.retrying', { n: attempt }) : t('net.connHost')}</p><div class="btnrow"><button id="nBack" class="sec">${t('btn.cancel')}</button></div>`);
   $('#nBack').onclick = () => showSetup('join');
   const peer = new Peer();
   NET.peer = peer;
-  NET.welcomeTimer = setTimeout(() => { if (NET.peer === peer && NET.seat == null) netFail({ k: 'net.timeout', a: { c: code } }); }, 20000);
+  NET.welcomeTimer = setTimeout(() => { if (NET.peer === peer && NET.seat == null) retry({ k: 'net.timeout', a: { c: code } }); }, attempt ? 15000 : 20000);
   peer.on('open', () => {
     if (NET.peer !== peer) return;
     const conn = peer.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' });
@@ -255,8 +288,8 @@ function clientJoin(name, code) {
   peer.on('disconnected', () => { if (NET.peer === peer && !peer.destroyed) { try { peer.reconnect(); } catch (e) { /* */ } } });
   peer.on('error', err => {
     if (NET.peer !== peer || NET.lost) return;
-    if (err.type === 'peer-unavailable') netFail({ k: 'net.noRoom', a: { c: code } });
-    else if (NET.seat == null) netFail({ k: 'net.err', a: { e: String(err.type) } });
+    if (err.type === 'peer-unavailable') retry({ k: 'net.noRoom', a: { c: code } });
+    else if (NET.seat == null) retry({ k: 'net.err', a: { e: String(err.type) } });
   });
 }
 
@@ -267,7 +300,10 @@ function clientRecv(d) {
     case 'ping': netSend(NET.hostConn, { t: 'pong' }); break;
     case 'welcome':
       NET.seat = d.seat; clearTimeout(NET.welcomeTimer);
-      try { localStorage.setItem('zpy_net', JSON.stringify({ name: NET.name, code: NET.code })); } catch (e) { /* */ }
+      try {
+        localStorage.setItem('zpy_net', JSON.stringify({ name: NET.name, code: NET.code }));
+        localStorage.setItem('zpy_room', JSON.stringify({ code: NET.code, at: Date.now() }));
+      } catch (e) { /* */ }
       if (!NET.inGame) showClientLobby();
       break;
     case 'lobby': NET.lobbyNames = d.names; if (!NET.inGame && NET.seat != null) showClientLobby(); break;
@@ -290,7 +326,10 @@ function clientRecv(d) {
 function clientLost() {
   if (NET.mode !== 'client' || NET.lost) return;
   NET.lost = true;
-  showClientLost(NET.name, NET.code);
+  const name = NET.name, code = NET.code;
+  showClientLost(name, code);
+  // 自動重連（唔使等朋友撳掣）；撳「返回」會經 netReset 取消
+  NET.autoTimer = setTimeout(() => { if (NET.mode === 'client' && NET.lost && NET.code === code) clientJoin(name, code, 1); }, 2000);
 }
 function showClientLost(name, code) {
   showModal(`<h2>${t('net.lostT')}</h2><p>${t('net.lostB')}</p>
@@ -352,13 +391,22 @@ setInterval(() => {
     NET.seatConn.forEach(c => {
       if (!c) return;
       netSend(c, { t: 'ping' });
-      if (now - (NET.lastSeen.get(c) || now) > 45000) { try { c.close(); } catch (e) { /* */ } hostDrop(c); }
+      if (now - (NET.lastSeen.get(c) || now) > 20000) { try { c.close(); } catch (e) { /* */ } hostDrop(c); }
     });
   } else if (NET.mode === 'client' && NET.hostConn && NET.seat != null && !NET.lost) {
     netSend(NET.hostConn, { t: 'ping' });
-    if (now - NET.hostSeen > 45000) clientLost();
+    if (now - NET.hostSeen > 20000) clientLost();
   }
+  hostKeepAlive();
 }, 4000);
+// 網絡恢復／返到個網頁：即刻檢查主機仲喺唔喺配對伺服器
+window.addEventListener('online', () => { NET.peerTry = 0; hostKeepAlive(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { NET.peerTry = 0; hostKeepAlive(); } });
+// 關網頁：客人話畀主機知（即刻由電腦代打）；主機通知大家房間已解散
+window.addEventListener('pagehide', () => {
+  if (NET.mode === 'client' && NET.hostConn) netSend(NET.hostConn, { t: 'bye' });
+  else if (NET.mode === 'host') netBroadcast({ t: 'closed' });
+});
 // 客人：發完牌之後嘅倒數要自己更新
 setInterval(() => {
   if (NET.mode === 'client' && G.phase === 'dealing' && G.finalDeadline != null) renderActions();

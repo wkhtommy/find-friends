@@ -95,6 +95,7 @@ I18N['de'] = {
   'net.fileWarn': '⚠ Diese Seite wurde als Datei geöffnet (file://), daher kann niemand beitreten. Sie muss im Web liegen (z. B. GitHub Pages).',
   'net.lobbyTip': 'Freunde öffnen dieselbe Adresse → „Raum beitreten“ → Code eingeben. Freie Plätze spielt der Computer; man kann auch nach dem Start beitreten und ihn ersetzen. Die Plätze werden zu Beginn <b>zufällig verteilt</b>.',
   'net.close': 'Raum schließen', 'net.start': 'Spiel starten ({n} Mensch(en))', 'toast.copied': 'Link kopiert',
+  'net.retrying': 'Verbinde erneut (Versuch {n})…',
   'net.joining': 'Trete Raum {c} bei…', 'net.connHost': 'Verbinde mit dem Gastgeber', 'btn.cancel': 'Abbrechen',
   'net.timeout': 'Raum {c} nicht erreichbar (Zeitüberschreitung). Prüfe den Code und ob der Gastgeber die Seite noch offen hat.',
   'net.noRoom': 'Raum {c} nicht gefunden. Prüfe den Code und ob der Gastgeber die Seite noch offen hat.',

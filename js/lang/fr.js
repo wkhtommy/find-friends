@@ -96,6 +96,7 @@ I18N['fr'] = {
   'net.fileWarn': '⚠ Cette page a été ouverte comme fichier (file://) : personne ne peut la rejoindre. Elle doit être en ligne (par ex. GitHub Pages).',
   'net.lobbyTip': 'Vos amis ouvrent la même adresse → « Rejoindre » → saisissent le code. Les places vides sont jouées par l’ordinateur ; on peut aussi rejoindre en cours de partie pour le remplacer. Les places sont <b>tirées au sort</b> au début.',
   'net.close': 'Fermer le salon', 'net.start': 'Commencer ({n} humain(s))', 'toast.copied': 'Lien copié',
+  'net.retrying': 'Reconnexion (tentative {n})…',
   'net.joining': 'Connexion au salon {c}…', 'net.connHost': 'Connexion à l’hôte', 'btn.cancel': 'Annuler',
   'net.timeout': 'Impossible de joindre le salon {c} (délai dépassé). Vérifiez le code et que l’hôte a toujours la page ouverte.',
   'net.noRoom': 'Salon {c} introuvable. Vérifiez le code et que l’hôte a toujours la page ouverte.',

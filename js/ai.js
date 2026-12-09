@@ -452,18 +452,71 @@ const AI = (() => {
           if (!b || sc > b.sc) b = { sc, cards, s, throw: true };
         }
       }
+      // 副牌有 A（或者其他肯定最大嘅牌）又有大牌型（拖拉機、混合拖拉機、三條）：
+      // 開局通常未有人絕呢門，可以 A 先打再出大牌型，或者直接甩「A + 大牌型」擴大優勢。
+      // 甩唔成功只會被迫出打得過嗰組（即係本來都會出嘅大牌型），所以值得試。
+      if (s !== 'T' && tops.length && !opps.some(q => likelyVoid(G, q, s))) {
+        let bc = null;
+        for (const comp of decompose(bySuit[s], ctx)) {
+          if (comp.cards.some(avoidF) || comp.u < 2 || (comp.len < 2 && comp.u !== 3) || isTopComp(G, p, comp, s)) continue;
+          const lose = beatProb(G, p, comp, s);
+          if (lose > (sumPts(comp.cards) ? 0.3 : 0.65)) continue;
+          const v = compSize(comp) * (1 - lose);
+          if (!bc || v > bc.v) bc = { comp, v };
+        }
+        const cards = bc && [...tops.flatMap(c => c.cards), ...bc.comp.cards];
+        const li = cards && analyzePlay(cards, ctx);
+        if (li && li.comps.length > 1) {
+          let safe = 1;
+          for (const comp of li.comps) if (!isTopComp(G, p, comp, s)) safe *= 1 - beatProb(G, p, comp, s);
+          const early = n > 18 ? 1 : n > 10 ? 0.7 : 0.4;
+          const base = bc.v * 10 + sumPts(bc.comp.cards) * 0.3 + 12;   // 同單獨出大牌型差唔多（見上面）
+          const topN = tops.reduce((a, c) => a + c.cards.length, 0);
+          let sc, pick;
+          if (Math.random() < 0.3) {
+            // A 先打（下一手再出大牌型）
+            pick = { cards: tops.reduce((a, c) => (compSize(c) > compSize(a) ? c : a)).cards };
+            sc = base + 4 * early;
+          } else {
+            pick = { cards, throw: true };
+            sc = base + (topN * 10 + 6) * safe * early;
+          }
+          if (amFriend) sc += 6;
+          sc += Math.random() * 8 - 4;
+          if (!b || sc > b.sc) b = { sc, s, ...pick };
+        }
+      }
     }
     if (b && b.throw && b.sc > 0) return b.cards;
     if (b && b.sc > 0) return splitJokers(b.cards);
 
     const lowKey = c => cardIdx(c, ctx) + cardPoints(c) * 1.5;
-    // 朋友：出莊家（多數）絕咗嗰門，等莊家殺
-    if (p !== G.dealer && relation(G, p, G.dealer) > 0.5 && Math.random() < 0.6) {
+    // 冇好牌打、想俾自己友（例如莊家）上手：出佢已經絕咗嗰門嘅細單張，等佢殺；
+    // 唔好出佢明知未絕嘅門（嗰門佢未必大得過）
+    const mates = [0, 1, 2, 3, 4].filter(q => q !== p && G.players[q].hand.length && relation(G, p, q) > 0.5);
+    const oppVoid = s => [0, 1, 2, 3, 4].filter(q => q !== p && relation(G, p, q) < 0 && likelyVoid(G, q, s)).length;
+    const lowSingle = cs => {
+      const k = c => cardIdx(c, ctx) + cardPoints(c) * 1.5 + breakPen(G, p, [c], hand) * 1.2;
+      return cs.length ? cs.reduce((a, x) => (k(x) < k(a) ? x : a)) : null;
+    };
+    if (mates.length && Math.random() < 0.92) {
+      let fb = null, fbOpp = null, mateVoid = false;
       for (const s of SUITS) {
-        if (!bySuit[s] || !likelyVoid(G, G.dealer, s)) continue;
-        const low = bySuit[s].filter(c => !avoidF(c)).sort((a, c) => lowKey(a) - lowKey(c))[0];
-        if (low) return [low];
+        if (!mates.some(q => likelyVoid(G, q, s))) continue;
+        mateVoid = true;
+        const c = bySuit[s] && lowSingle(bySuit[s].filter(c => !avoidF(c)));
+        if (!c) continue;
+        // 對手都絕咗呢門（可能殺得更大）：盡量唔出
+        if (oppVoid(s)) { if (!fbOpp) fbOpp = c; continue; }
+        if (!fb || cardIdx(c, ctx) < cardIdx(fb, ctx)) fb = c;
       }
+      if (fb) return [fb];
+      // 莊家嘅朋友：莊家絕咗嗰門自己都冇（或者對手都絕咗）→ 掉一隻細主，等主多嘅莊家上手
+      if (mateVoid && mates.includes(G.dealer) && p !== G.dealer && bySuit.T && Math.random() < 0.8) {
+        const c = lowSingle(bySuit.T.filter(c => c.suit !== 'J' && !avoidF(c)));
+        if (c) return [c];
+      }
+      if (fbOpp) return [fbOpp];
     }
     // 莊家：出朋友嗰門細牌，引朋友出嚟
     if (p === G.dealer && !G.friend.resolved && G.friend.card && G.friend.n - G.friend.seen === 1) {
@@ -477,14 +530,19 @@ const AI = (() => {
     if (nonT.length) {
       let pc = null;
       for (const s of nonT) for (const comp of decompose(bySuit[s], ctx)) {
-        if (comp.u >= 2 && comp.len === 1 && comp.top <= 6 && sumPts(comp.cards) === 0 && !comp.cards.some(avoidF)) {
+        if (comp.u >= 2 && comp.len === 1 && comp.top <= 6 && sumPts(comp.cards) === 0 && !comp.cards.some(avoidF) && !oppVoid(s)) {
           if (!pc || comp.top < pc.top) pc = comp;
         }
       }
       if (pc && Math.random() < 0.5) return pc.cards;
-      // 揀門：短門優先；自己友絕咗嗰門（可以殺）加分，對手絕咗嗰門（會俾人殺）減分
+      // 揀門：短門略為優先；自己友絕咗嗰門（可以殺）加分；對手絕咗嗰門（會俾人殺）大減分。
+      // 閒家：開局主力打莊家未絕嗰幾門（莊家要跟，殺唔到）
       const others = [0, 1, 2, 3, 4].filter(q => q !== p);
-      const suitScore = s => -bySuit[s].length + others.reduce((a, q) => a + (likelyVoid(G, q, s) ? relation(G, p, q) * 5 : 0), 0);
+      const suitScore = s => -bySuit[s].length * 0.6 + others.reduce((a, q) => {
+        if (!likelyVoid(G, q, s)) return a;
+        const r = relation(G, p, q);
+        return a + (r > 0 ? r * 5 : r * 12);
+      }, 0);
       nonT.sort((a, c) => suitScore(c) - suitScore(a));
       // 出細單張：盡量唔拆對（拆對有代價，見 breakPen）
       for (const s of nonT) {

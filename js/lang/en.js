@@ -96,6 +96,7 @@ I18N['en-US'] = {
   'net.fileWarn': '⚠ This page was opened as a file (file://), so friends cannot join. It needs to be on the web (e.g. GitHub Pages).',
   'net.lobbyTip': 'Friends open the same address → "Join a room" → enter the code. Empty seats are played by the computer; people can also join after the game starts to replace a computer. Seats are <b>assigned randomly</b> at the start.',
   'net.close': 'Close room', 'net.start': 'Start game ({n} human)', 'toast.copied': 'Link copied',
+  'net.retrying': 'Reconnecting (attempt {n})…',
   'net.joining': 'Joining room {c}…', 'net.connHost': 'Connecting to the host', 'btn.cancel': 'Cancel',
   'net.timeout': 'Could not reach room {c} (timed out). Check the code, and make sure the host still has the page open.',
   'net.noRoom': 'Room {c} not found. Check the code, and make sure the host still has the page open.',
